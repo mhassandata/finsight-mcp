@@ -2,7 +2,7 @@
 
 FinSight MCP follows a modular architecture that separates AI interaction, MCP tool execution, database connectivity, and database access control.
 
-![FinSight MCP End-to-End Technical Architecture](\docs\images\finsight-architecture.png)
+![FinSight MCP End-to-End Technical Architecture](docs/images/finsight-architecture.png)
 
 ### Development Workflow
 
