@@ -12,9 +12,6 @@
 FinSight MCP is a modular, database-connected financial intelligence server built using the Model Context Protocol (MCP). It enables MCP-compatible AI applications to access structured, validated, and governed financial analytics through predefined tools.
 
 
-![FinSight MCP End-to-End Technical Architecture](docs/images/finsight-architecture.png)
-
-
 The project bridges financial databases and AI applications, with a focus on financial accuracy, business metric consistency, secure database access, and reliable analytics.
 
 The current implementation focuses on digital lending and financial portfolio analytics using synthetic financial data.
