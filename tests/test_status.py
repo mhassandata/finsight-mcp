@@ -10,14 +10,26 @@ def test_status():
 
     assert result["server_name"] == "FinSight MCP"
     assert result["status"] == "healthy"
-    assert result["stage"] == "financial_analytics"
+    assert result["stage"] == "semantic_intelligence"
     assert result["database_connected"] is True
     assert result["database_name"] == "finsight_db"
     assert result["database_user"] == "finsight_reader"
     assert result["read_only"] is True
     assert result["latest_report_date"] == "2026-11-30"
     assert result["health_check_latency_ms"] >= 0
-    assert len(result["available_tools"]) == 4
+
+    expected_tools = {
+        "get_server_status",
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary",
+        "list_business_metrics",
+        "get_metric_definition",
+        "resolve_business_term",
+    }
+
+    assert len(result["available_tools"]) == 7
+    assert set(result["available_tools"]) == expected_tools
 
 
 def test_database_unavailable():

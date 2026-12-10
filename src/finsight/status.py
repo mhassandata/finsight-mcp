@@ -16,7 +16,7 @@ def status() -> dict:
     result = {
         "server_name": "FinSight MCP",
         "status": "degraded",
-        "stage": "financial_analytics",
+        "stage": "semantic_intelligence",
         "database_connected": False,
         "database_name": None,
         "database_user": None,
@@ -28,8 +28,11 @@ def status() -> dict:
             "get_server_status",
             "get_lending_summary",
             "get_portfolio_summary",
-            "get_risk_summary"
-        ]
+            "get_risk_summary",
+            "list_business_metrics",
+            "get_metric_definition",
+            "resolve_business_term",
+        ],
     }
 
     start = perf_counter()
@@ -53,7 +56,7 @@ def status() -> dict:
                     "database_connected": True,
                     "database_name": health["database_name"],
                     "database_user": health["database_user"],
-                    "read_only": health["read_only"]
+                    "read_only": health["read_only"],
                 })
 
                 cursor.execute("""
@@ -76,6 +79,7 @@ def status() -> dict:
             and result["latest_report_date"]
         ):
             result["status"] = "healthy"
+
         else:
             result["message"] = (
                 "Database connected but health checks failed."
