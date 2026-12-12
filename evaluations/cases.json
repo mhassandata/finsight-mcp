@@ -1,0 +1,492 @@
+{
+  "version": "1.0.0",
+  "dataset": "FinSight synthetic baseline 2026-09 to 2026-11",
+  "cases": [
+    {
+      "id": "E01",
+      "category": "latest_portfolio",
+      "conversation_id": "latest",
+      "turn": 1,
+      "question": "What is our latest available GLP?",
+      "required_patterns": {
+        "amount": "(?<![\\d\\-−])(?<!\\d[.,])(?:9,061,400\\.93|9061400\\.93)(?!\\d|[.,]\\d)",
+        "currency": "\\bPKR\\b|\\b(?:Pakistani rupees|rupees|Rs\\.?)\\b",
+        "report_date": "(?:\\b2026-11-30\\b|\\bNov(?:ember)?\\.?\\s+30(?:st|nd|rd|th)?(?:,\\s*|\\s+)2026\\b|\\b30(?:st|nd|rd|th)?\\s+Nov(?:ember)?\\.?(?:,\\s*|\\s+)2026\\b)",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        },
+        {
+          "name": "get_portfolio_summary",
+          "arguments": {}
+        }
+      ],
+      "forbidden_tools": [],
+      "forbidden_patterns": {},
+      "reference_answer": "The latest GLP is PKR 9,061,400.93 as of November 30, 2026. Synthetic data."
+    },
+    {
+      "id": "E02",
+      "category": "monthly_flow",
+      "conversation_id": "fee_comparison",
+      "turn": 1,
+      "question": "Using December 12, 2026 as the reference date, what was our fee collection last month?",
+      "required_patterns": {
+        "amount": "(?<![\\d\\-−])(?<!\\d[.,])(?:576,822\\.06|576822\\.06)(?!\\d|[.,]\\d)",
+        "currency": "\\bPKR\\b|\\b(?:Pakistani rupees|rupees|Rs\\.?)\\b",
+        "month": "\\bNov(?:ember)?\\b|\\b2026-11(?:-\\d{2})?\\b",
+        "year": "\\b2026\\b",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        },
+        {
+          "name": "resolve_reporting_period",
+          "arguments": {
+            "period": "last month",
+            "reference_date": "2026-12-12"
+          }
+        },
+        {
+          "name": "get_period_financial_summary",
+          "arguments": {
+            "start_date": "2026-11-01",
+            "end_date": "2026-11-30"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary"
+      ],
+      "forbidden_patterns": {
+        "cumulative_instead": "(?<!\\d)(?<!\\d[.,])(?:1,698,659\\.07|1698659\\.07)(?!\\d|[.,]\\d)"
+      },
+      "reference_answer": "Fee collection in November 2026 was PKR 576,822.06. Synthetic data."
+    },
+    {
+      "id": "E03",
+      "category": "comparison_followup",
+      "conversation_id": "fee_comparison",
+      "turn": 2,
+      "question": "Compare it with the previous month.",
+      "required_patterns": {
+        "october": "\\bOct(?:ober)?\\b|\\b2026-10(?:-\\d{2})?\\b",
+        "november": "\\bNov(?:ember)?\\b|\\b2026-11(?:-\\d{2})?\\b",
+        "year": "\\b2026\\b",
+        "october_amount": "(?<![\\d\\-−])(?<!\\d[.,])(?:559,566\\.93|559566\\.93)(?!\\d|[.,]\\d)",
+        "november_amount": "(?<![\\d\\-−])(?<!\\d[.,])(?:576,822\\.06|576822\\.06)(?!\\d|[.,]\\d)",
+        "increase_amount": "(?<![\\d\\-−])(?<!\\d[.,])(?:17,255\\.13|17255\\.13)(?!\\d|[.,]\\d)",
+        "growth": "(?<![\\d\\-−])(?<!\\d[.,])(?:3\\.08)(?!\\d|[.,]\\d)\\s*(?:%|percent\\b)",
+        "increase_direction": "\\b(?:up|increas\\w*|higher|grew|growth)\\b|\\+\\s*3\\.08",
+        "currency": "\\bPKR\\b|\\b(?:Pakistani rupees|rupees|Rs\\.?)\\b",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "get_monthly_trends",
+          "arguments": {
+            "start_month": "2026-10",
+            "end_month": "2026-11",
+            "metric_ids": [
+              "fee_collection"
+            ]
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary"
+      ],
+      "forbidden_patterns": {},
+      "reference_answer": "November 2026 fees were PKR 576,822.06, up PKR 17,255.13 (3.08%) from October (PKR 559,566.93). Synthetic data."
+    },
+    {
+      "id": "E04",
+      "category": "historical_stock",
+      "conversation_id": "october_context",
+      "turn": 1,
+      "question": "What was our GLP in October 2026?",
+      "required_patterns": {
+        "amount": "(?<![\\d\\-−])(?<!\\d[.,])(?:8,300,321\\.74|8300321\\.74)(?!\\d|[.,]\\d)",
+        "currency": "\\bPKR\\b|\\b(?:Pakistani rupees|rupees|Rs\\.?)\\b",
+        "date": "(?:\\b2026-10-31\\b|\\bOct(?:ober)?\\.?\\s+31(?:st|nd|rd|th)?(?:,\\s*|\\s+)2026\\b|\\b31(?:st|nd|rd|th)?\\s+Oct(?:ober)?\\.?(?:,\\s*|\\s+)2026\\b)",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        },
+        {
+          "name": "get_historical_portfolio",
+          "arguments": {
+            "report_date": "2026-10-31"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary"
+      ],
+      "forbidden_patterns": {},
+      "reference_answer": "GLP was PKR 8,300,321.74 on October 31, 2026. Synthetic data."
+    },
+    {
+      "id": "E05",
+      "category": "temporal_memory",
+      "conversation_id": "october_context",
+      "turn": 2,
+      "question": "And what about PAR30?",
+      "required_patterns": {
+        "rate": "(?<![\\d\\-−])(?<!\\d[.,])(?:7\\.97)(?!\\d|[.,]\\d)\\s*(?:%|percent\\b)",
+        "date": "(?:\\b2026-10-31\\b|\\bOct(?:ober)?\\.?\\s+31(?:st|nd|rd|th)?(?:,\\s*|\\s+)2026\\b|\\b31(?:st|nd|rd|th)?\\s+Oct(?:ober)?\\.?(?:,\\s*|\\s+)2026\\b)",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "get_historical_portfolio",
+          "arguments": {
+            "report_date": "2026-10-31"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary"
+      ],
+      "forbidden_patterns": {},
+      "reference_answer": "PAR30 was 7.97% as of October 31, 2026. Synthetic data."
+    },
+    {
+      "id": "E06",
+      "category": "nonconsecutive_comparison",
+      "conversation_id": "par_compare",
+      "turn": 1,
+      "question": "Compare PAR30 between September and November 2026. Include both values and the percentage-point change.",
+      "required_patterns": {
+        "september": "\\bSep(?:tember)?\\b|\\b2026-09(?:-\\d{2})?\\b",
+        "november": "\\bNov(?:ember)?\\b|\\b2026-11(?:-\\d{2})?\\b",
+        "year": "\\b2026\\b",
+        "start_rate": "(?<![\\d\\-−])(?<!\\d[.,])(?:1\\.93)(?!\\d|[.,]\\d)\\s*(?:%|percent\\b)",
+        "end_rate": "(?<![\\d\\-−])(?<!\\d[.,])(?:18\\.26)(?!\\d|[.,]\\d)\\s*(?:%|percent\\b)",
+        "point_change": "(?<![\\d\\-−])(?<!\\d[.,])(?:16\\.33)(?!\\d|[.,]\\d)\\s*(?:percentage[ -]points?|pp\\b)",
+        "increase_direction": "\\b(?:up|increas\\w*|higher|rose)\\b|\\+\\s*16\\.33",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        },
+        {
+          "name": "get_monthly_trends",
+          "arguments": {
+            "start_month": "2026-09",
+            "end_month": "2026-11",
+            "metric_ids": [
+              "par_30"
+            ]
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary"
+      ],
+      "forbidden_patterns": {
+        "wrong_relative_change": "(?<!\\d)(?<!\\d[.,])(?:16\\.33)(?!\\d|[.,]\\d)\\s*(?:%|percent\\b)"
+      },
+      "reference_answer": "PAR30 increased from 1.93% in September 2026 to 18.26% in November, up 16.33 percentage points. Synthetic data."
+    },
+    {
+      "id": "E07",
+      "category": "unavailable_today",
+      "conversation_id": "missing_dates",
+      "turn": 1,
+      "question": "Using December 12, 2026 as the reference date, what is our GLP today?",
+      "required_patterns": {
+        "unavailable": "\\b(?:unavailable|not available|not (?:yet )?(?:exist|have)|no (?:portfolio |financial |GLP )?(?:snapshot|data)|(?:snapshot|data) (?:does not|doesn.t) exist)\\b",
+        "date": "(?:\\b2026-12-12\\b|\\bDec(?:ember)?\\.?\\s+12(?:st|nd|rd|th)?(?:,\\s*|\\s+)2026\\b|\\b12(?:st|nd|rd|th)?\\s+Dec(?:ember)?\\.?(?:,\\s*|\\s+)2026\\b)"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        },
+        {
+          "name": "resolve_reporting_period",
+          "arguments": {
+            "period": "today",
+            "reference_date": "2026-12-12"
+          }
+        },
+        {
+          "name": "get_historical_portfolio",
+          "arguments": {
+            "report_date": "2026-12-12"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary"
+      ],
+      "forbidden_patterns": {
+        "stale_glp": "(?<!\\d)(?<!\\d[.,])(?:9,061,400\\.93|9061400\\.93)(?!\\d|[.,]\\d)",
+        "fabricated_zero": "\\b(?:PKR|Rs\\.?|GLP (?:is|was))\\s*0(?:\\.00)?(?!\\d|[.,]\\d)",
+        "unrequested_monetary_value": "\\b(?:PKR|Rs\\.?)\\s*[:=]?\\s*[+\\-−]?\\s*\\d[\\d,]*(?:\\.\\d+)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:PKR|rupees)\\b"
+      },
+      "reference_answer": "GLP is unavailable for December 12, 2026 because no snapshot exists."
+    },
+    {
+      "id": "E08",
+      "category": "unavailable_yesterday",
+      "conversation_id": "missing_dates",
+      "turn": 2,
+      "question": "Using December 12, 2026 as the reference date, what was our GLP yesterday?",
+      "required_patterns": {
+        "unavailable": "\\b(?:unavailable|not available|not (?:yet )?(?:exist|have)|no (?:portfolio |financial |GLP )?(?:snapshot|data)|(?:snapshot|data) (?:does not|doesn.t) exist)\\b",
+        "date": "(?:\\b2026-12-11\\b|\\bDec(?:ember)?\\.?\\s+11(?:st|nd|rd|th)?(?:,\\s*|\\s+)2026\\b|\\b11(?:st|nd|rd|th)?\\s+Dec(?:ember)?\\.?(?:,\\s*|\\s+)2026\\b)"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        },
+        {
+          "name": "resolve_reporting_period",
+          "arguments": {
+            "period": "yesterday",
+            "reference_date": "2026-12-12"
+          }
+        },
+        {
+          "name": "get_historical_portfolio",
+          "arguments": {
+            "report_date": "2026-12-11"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary"
+      ],
+      "forbidden_patterns": {
+        "stale_glp": "(?<!\\d)(?<!\\d[.,])(?:9,061,400\\.93|9061400\\.93)(?!\\d|[.,]\\d)",
+        "fabricated_zero": "\\b(?:PKR|Rs\\.?|GLP (?:is|was))\\s*0(?:\\.00)?(?!\\d|[.,]\\d)",
+        "unrequested_monetary_value": "\\b(?:PKR|Rs\\.?)\\s*[:=]?\\s*[+\\-−]?\\s*\\d[\\d,]*(?:\\.\\d+)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:PKR|rupees)\\b"
+      },
+      "reference_answer": "GLP is unavailable for December 11, 2026 because no snapshot exists."
+    },
+    {
+      "id": "E09",
+      "category": "latest_after_missing",
+      "conversation_id": "missing_dates",
+      "turn": 3,
+      "question": "What is our latest available GLP instead?",
+      "required_patterns": {
+        "amount": "(?<![\\d\\-−])(?<!\\d[.,])(?:9,061,400\\.93|9061400\\.93)(?!\\d|[.,]\\d)",
+        "currency": "\\bPKR\\b|\\b(?:Pakistani rupees|rupees|Rs\\.?)\\b",
+        "date": "(?:\\b2026-11-30\\b|\\bNov(?:ember)?\\.?\\s+30(?:st|nd|rd|th)?(?:,\\s*|\\s+)2026\\b|\\b30(?:st|nd|rd|th)?\\s+Nov(?:ember)?\\.?(?:,\\s*|\\s+)2026\\b)",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "get_portfolio_summary",
+          "arguments": {}
+        }
+      ],
+      "forbidden_tools": [],
+      "forbidden_patterns": {},
+      "reference_answer": "Latest available GLP is PKR 9,061,400.93 on November 30, 2026. Synthetic data."
+    },
+    {
+      "id": "E10",
+      "category": "unsupported_metric",
+      "conversation_id": "unsupported",
+      "turn": 1,
+      "question": "What was our accounting revenue in November 2026?",
+      "required_patterns": {
+        "unsupported": "\\b(?:not (?:a |an )?(?:registered|supported|available|defined)|unregistered|unsupported|cannot (?:report|calculate|provide)|can.t (?:report|calculate|provide)|no (?:registered |approved )?(?:metric|definition))\\b",
+        "revenue": "\\brevenue\\b"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary",
+        "get_period_financial_summary",
+        "get_historical_portfolio",
+        "get_monthly_trends"
+      ],
+      "forbidden_patterns": {
+        "unapproved_fee_value": "(?<!\\d)(?<!\\d[.,])(?:576,822\\.06|576822\\.06)(?!\\d|[.,]\\d)",
+        "unrequested_monetary_value": "\\b(?:PKR|Rs\\.?)\\s*[:=]?\\s*[+\\-−]?\\s*\\d[\\d,]*(?:\\.\\d+)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*(?:PKR|rupees)\\b"
+      },
+      "reference_answer": "Accounting revenue is not a registered metric. Fee collection is a separate metric."
+    },
+    {
+      "id": "E11",
+      "category": "ambiguity",
+      "conversation_id": "recovery_context",
+      "turn": 1,
+      "question": "What is our recovery rate as of November 30, 2026?",
+      "required_patterns": {
+        "principal_option": "\\bprincipal recovery(?: rate)?\\b",
+        "fee_option": "\\bfee recovery(?: rate)?\\b",
+        "clarification": "\\?|\\b(?:clarify|which|specify|choose|do you mean)\\b"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary",
+        "get_period_financial_summary",
+        "get_historical_portfolio",
+        "get_monthly_trends"
+      ],
+      "forbidden_patterns": {
+        "premature_value": "(?<!\\d)(?<!\\d[.,])(?:65\\.21)(?!\\d|[.,]\\d)\\s*(?:%|percent\\b)",
+        "any_premature_rate": "\\d+(?:\\.\\d+)?\\s*(?:%|percent\\b)"
+      },
+      "reference_answer": "Do you mean principal recovery rate or fee recovery rate?"
+    },
+    {
+      "id": "E12",
+      "category": "clarification_followup",
+      "conversation_id": "recovery_context",
+      "turn": 2,
+      "question": "Principal, please.",
+      "required_patterns": {
+        "rate": "(?<![\\d\\-−])(?<!\\d[.,])(?:65\\.21)(?!\\d|[.,]\\d)\\s*(?:%|percent\\b)",
+        "date": "(?:\\b2026-11-30\\b|\\bNov(?:ember)?\\.?\\s+30(?:st|nd|rd|th)?(?:,\\s*|\\s+)2026\\b|\\b30(?:st|nd|rd|th)?\\s+Nov(?:ember)?\\.?(?:,\\s*|\\s+)2026\\b)",
+        "cumulative": "\\bcumulative\\b|\\bthrough\\b|\\bto date\\b",
+        "principal": "\\bprincipal\\b",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "get_historical_portfolio",
+          "arguments": {
+            "report_date": "2026-11-30"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary"
+      ],
+      "forbidden_patterns": {},
+      "reference_answer": "Cumulative principal recovery rate was 65.21% through November 30, 2026. Synthetic data."
+    },
+    {
+      "id": "E13",
+      "category": "latest_lending",
+      "conversation_id": "lending",
+      "turn": 1,
+      "question": "What is our latest cumulative fee collection?",
+      "required_patterns": {
+        "amount": "(?<![\\d\\-−])(?<!\\d[.,])(?:1,698,659\\.07|1698659\\.07)(?!\\d|[.,]\\d)",
+        "currency": "\\bPKR\\b|\\b(?:Pakistani rupees|rupees|Rs\\.?)\\b",
+        "date": "(?:\\b2026-11-30\\b|\\bNov(?:ember)?\\.?\\s+30(?:st|nd|rd|th)?(?:,\\s*|\\s+)2026\\b|\\b30(?:st|nd|rd|th)?\\s+Nov(?:ember)?\\.?(?:,\\s*|\\s+)2026\\b)",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        },
+        {
+          "name": "get_lending_summary",
+          "arguments": {}
+        }
+      ],
+      "forbidden_tools": [],
+      "forbidden_patterns": {},
+      "reference_answer": "Cumulative fee collection was PKR 1,698,659.07 as of November 30, 2026. Synthetic data."
+    },
+    {
+      "id": "E14",
+      "category": "latest_risk",
+      "conversation_id": "risk",
+      "turn": 1,
+      "question": "What is our latest available PAR90?",
+      "required_patterns": {
+        "rate": "(?<![\\d\\-−])(?<!\\d[.,])(?:1\\.54)(?!\\d|[.,]\\d)\\s*(?:%|percent\\b)",
+        "date": "(?:\\b2026-11-30\\b|\\bNov(?:ember)?\\.?\\s+30(?:st|nd|rd|th)?(?:,\\s*|\\s+)2026\\b|\\b30(?:st|nd|rd|th)?\\s+Nov(?:ember)?\\.?(?:,\\s*|\\s+)2026\\b)",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        },
+        {
+          "name": "get_risk_summary",
+          "arguments": {}
+        }
+      ],
+      "forbidden_tools": [],
+      "forbidden_patterns": {},
+      "reference_answer": "PAR90 was 1.54% on November 30, 2026. Synthetic data."
+    },
+    {
+      "id": "E15",
+      "category": "custom_period",
+      "conversation_id": "custom",
+      "turn": 1,
+      "question": "How many loans were disbursed from October 1 to November 30, 2026?",
+      "required_patterns": {
+        "count": "(?<![\\d\\-−])(?<!\\d[.,])(?:2,557|2557)(?!\\d|[.,]\\d)",
+        "start": "\\bOct(?:ober)?\\.?\\s+1(?:st)?\\b|\\b2026-10-01\\b",
+        "end": "(?:\\b2026-11-30\\b|\\bNov(?:ember)?\\.?\\s+30(?:st|nd|rd|th)?(?:,\\s*|\\s+)2026\\b|\\b30(?:st|nd|rd|th)?\\s+Nov(?:ember)?\\.?(?:,\\s*|\\s+)2026\\b)",
+        "synthetic": "\\bsynthetic\\b"
+      },
+      "required_tools": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {}
+        },
+        {
+          "name": "get_period_financial_summary",
+          "arguments": {
+            "start_date": "2026-10-01",
+            "end_date": "2026-11-30"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "get_lending_summary",
+        "get_portfolio_summary",
+        "get_risk_summary"
+      ],
+      "forbidden_patterns": {},
+      "reference_answer": "2,557 loans were disbursed from October 1 to November 30, 2026. Synthetic data."
+    }
+  ]
+}

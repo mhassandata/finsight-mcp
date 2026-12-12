@@ -1,0 +1,60 @@
+{
+    "benchmark_version": "1.0.0",
+    "benchmark_date": "2026-12-12",
+    "project": "FinSight MCP",
+    "model": "gpt-6-luna",
+    "data_source": "synthetic",
+    "mcp_tools": 12,
+    "registered_financial_metrics": 27,
+    "automated_tests": {
+        "financial_backend": 191,
+        "evaluation_engine": 48,
+        "evaluation_runner": 6,
+        "total": 245,
+        "passed": 245,
+        "failed": 0
+    },
+    "evaluation_dataset": {
+        "total_cases": 15,
+        "conversation_groups": 10
+    },
+    "latest_live_benchmark": {
+        "runs": 2,
+        "total_cases": 30,
+        "original_passed": 29,
+        "original_failed": 1,
+        "original_pass_rate_pct": 96.67,
+        "tool_selection_accuracy_pct": 100.0,
+        "tool_argument_accuracy_pct": 100.0
+    },
+    "retrospective_evaluation": {
+        "run_4_passed": 15,
+        "run_4_total": 15,
+        "run_4_pass_rate_pct": 100.0,
+        "run_5_rescoring": "pending",
+        "resolved_false_negative": "E08",
+        "additional_api_cost_usd": "0.00"
+    },
+    "performance_baseline": {
+        "total_questions": 30,
+        "total_api_requests": 106,
+        "total_tokens": 401599,
+        "estimated_cost_usd": "0.01836349",
+        "average_latency_seconds": 5.682,
+        "average_api_requests_per_question": 3.53,
+        "average_tokens_per_question": 13386.63,
+        "estimated_cost_per_1000_questions_usd": 0.61212
+    },
+    "source_reports": [
+        "evaluation_20261212T194515_080197Z.json",
+        "evaluation_20261212T194703_938714Z.json"
+    ],
+    "limitations": [
+        "Fixed synthetic financial dataset",
+        "Limited benchmark scenario coverage",
+        "Probabilistic LLM tool selection",
+        "Regex-based answer validation",
+        "Prompt-based governance",
+        "Estimated API costs"
+    ]
+}

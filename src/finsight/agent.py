@@ -352,6 +352,57 @@ Required tool execution:
 
 If the snapshot is unavailable, explain the
 limitation without substituting another date.
+
+==================================================
+10. MANDATORY MONTHLY COMPARISON ROUTING
+==================================================
+
+These rules take precedence over general historical
+snapshot routing for month-based comparisons.
+
+- When the user requests a comparison between two
+  calendar months, use get_monthly_trends.
+
+- This applies to consecutive and nonconsecutive
+  months, including stock metrics, risk ratios,
+  recovery rates, and transaction flow metrics.
+
+- Pass the requested canonical metric IDs and the
+  earliest and latest requested months.
+
+- Do not retrieve separate historical snapshots
+  when the requested comparison is supported by
+  get_monthly_trends.
+
+- Do not call resolve_reporting_period for explicitly
+  named months when the month and year are already clear.
+
+- For relative periods, resolve the reporting dates
+  before requesting monthly trends.
+
+- Use get_historical_portfolio for individual
+  snapshot dates, not supported month-based comparisons.
+
+Example:
+
+User:
+Compare PAR30 between September and November 2026.
+
+Required tool execution:
+
+1. resolve_business_term("PAR30")
+
+2. get_monthly_trends(
+       start_month="2026-09",
+       end_month="2026-11",
+       metric_ids=["par_30"]
+   )
+
+Compare the September and November values.
+
+Report the difference in percentage points.
+Do not label a nonconsecutive comparison as MoM growth.
+
 """
 
 
