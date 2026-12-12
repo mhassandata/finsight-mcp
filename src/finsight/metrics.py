@@ -3,7 +3,7 @@ from dataclasses import dataclass, asdict
 from types import MappingProxyType
 
 
-REGISTRY_VERSION = "1.0.0"
+REGISTRY_VERSION = "1.1.0"
 
 LOANS = "lending.fact_loans"
 REPAYMENTS = "lending.fact_repayments"
@@ -21,6 +21,99 @@ ZERO_DENOMINATOR = "Return null when the denominator is zero."
 ROUND_RATE = "Round percentage to two decimal places."
 
 
+# Temporal business rules describe the target historical calculation.
+# Existing mcp_tool mappings still refer to latest-date tools only.
+@dataclass(frozen=True)
+class TemporalPolicy:
+    metric_type: str
+    temporal_scope: str
+    current_scope: str
+    aggregation: str
+    period_rule: str
+    comparison_rule: str
+
+
+FLOW = TemporalPolicy(
+    metric_type="flow",
+    temporal_scope="date_range",
+    current_scope="cumulative_to_latest_snapshot",
+    aggregation="sum_or_count_events",
+    period_rule=(
+        "Aggregate events from start_date through end_date, inclusive, "
+        "using loan_datetime for issuance or repayment_datetime for collections. "
+        "Require confirmed transaction coverage for the full requested period. "
+        "Do not substitute a cumulative value for a period total."
+    ),
+    comparison_rule="Compare equivalent covered periods; use period totals.",
+)
+
+STOCK = TemporalPolicy(
+    metric_type="stock",
+    temporal_scope="as_of_date",
+    current_scope="latest_snapshot",
+    aggregation="snapshot_balance_or_count",
+    period_rule=(
+        "Use the exact requested snapshot date (period end for monthly reporting). "
+        "Do not sum daily balances or counts across dates. "
+        "If the requested snapshot is missing, report unavailable."
+    ),
+    comparison_rule="Compare closing positions at equivalent period ends.",
+)
+
+SNAPSHOT_RATIO = TemporalPolicy(
+    metric_type="ratio",
+    temporal_scope="as_of_date",
+    current_scope="latest_snapshot",
+    aggregation="ratio_of_snapshot_components",
+    period_rule=(
+        "Recalculate numerator and denominator at the same exact snapshot date. "
+        "Do not sum or average daily percentages. "
+        "Return null for a zero denominator; report missing snapshots as unavailable."
+    ),
+    comparison_rule="Report changes in percentage points; label relative growth separately.",
+)
+
+CUMULATIVE_RATIO = TemporalPolicy(
+    metric_type="ratio",
+    temporal_scope="cumulative_as_of_date",
+    current_scope="cumulative_to_latest_snapshot",
+    aggregation="ratio_of_cumulative_components",
+    period_rule=(
+        "Use cumulative collections and cumulative disbursements or applied fees "
+        "through the same as-of date, with confirmed complete history from inception. "
+        "Return null for a zero denominator. "
+        "Do not treat period collections divided by period issuance as a recovery "
+        "rate for loans issued in that period; cohort recovery is not supported."
+    ),
+    comparison_rule="Compare cumulative rates at period ends in percentage points.",
+)
+
+SNAPSHOT_AVERAGE = TemporalPolicy(
+    metric_type="average",
+    temporal_scope="as_of_date",
+    current_scope="latest_snapshot",
+    aggregation="average_of_snapshot_rows",
+    period_rule=(
+        "Calculate the average across eligible open loans at the exact snapshot date. "
+        "Do not average daily averages or substitute another date. "
+        "Return null if no eligible values exist."
+    ),
+    comparison_rule="Compare snapshot averages in the metric's original unit.",
+)
+
+DISTRIBUTION = TemporalPolicy(
+    metric_type="distribution",
+    temporal_scope="as_of_date",
+    current_scope="latest_snapshot",
+    aggregation="group_snapshot_rows",
+    period_rule=(
+        "Group eligible open loans into registered DPD buckets at one exact snapshot date. "
+        "Do not combine daily snapshots. Report missing snapshots as unavailable."
+    ),
+    comparison_rule="Compare corresponding DPD buckets at each period end.",
+)
+
+
 @dataclass(frozen=True)
 class BusinessMetric:
     metric_id: str
@@ -34,6 +127,7 @@ class BusinessMetric:
     source_tables: tuple[str, ...]
     mcp_tool: str
     response_key: str
+    temporal: TemporalPolicy
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -57,6 +151,7 @@ _METRICS = [
         source_tables=(LOANS, SNAPSHOT),
         mcp_tool=LENDING_TOOL,
         response_key="total_loans",
+        temporal=FLOW,
     ),
 
     BusinessMetric(
@@ -75,6 +170,7 @@ _METRICS = [
         source_tables=(LOANS, SNAPSHOT),
         mcp_tool=LENDING_TOOL,
         response_key="total_disbursement",
+        temporal=FLOW,
     ),
 
     BusinessMetric(
@@ -89,6 +185,7 @@ _METRICS = [
         source_tables=(LOANS, SNAPSHOT),
         mcp_tool=LENDING_TOOL,
         response_key="total_applied_fee",
+        temporal=FLOW,
     ),
 
     BusinessMetric(
@@ -107,6 +204,7 @@ _METRICS = [
         source_tables=(REPAYMENTS, SNAPSHOT),
         mcp_tool=LENDING_TOOL,
         response_key="principal_collection",
+        temporal=FLOW,
     ),
 
     BusinessMetric(
@@ -121,6 +219,7 @@ _METRICS = [
         source_tables=(REPAYMENTS, SNAPSHOT),
         mcp_tool=LENDING_TOOL,
         response_key="fee_collection",
+        temporal=FLOW,
     ),
 
     BusinessMetric(
@@ -135,6 +234,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=LENDING_TOOL,
         response_key="outstanding_principal",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -149,6 +249,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=LENDING_TOOL,
         response_key="outstanding_fee",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -167,6 +268,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=LENDING_TOOL,
         response_key="total_outstanding",
+        temporal=STOCK,
     ),
 
     # ==========================================
@@ -185,6 +287,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=PORTFOLIO_TOOL,
         response_key="active_loans",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -199,6 +302,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=PORTFOLIO_TOOL,
         response_key="closed_loans",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -213,6 +317,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=PORTFOLIO_TOOL,
         response_key="total_loans",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -232,6 +337,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=PORTFOLIO_TOOL,
         response_key="gross_loan_portfolio",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -246,6 +352,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=PORTFOLIO_TOOL,
         response_key="outstanding_fee",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -260,6 +367,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=PORTFOLIO_TOOL,
         response_key="total_outstanding",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -278,6 +386,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=PORTFOLIO_TOOL,
         response_key="avg_outstanding_balance",
+        temporal=SNAPSHOT_AVERAGE,
     ),
 
     BusinessMetric(
@@ -303,6 +412,7 @@ _METRICS = [
         source_tables=(LOANS, REPAYMENTS, SNAPSHOT),
         mcp_tool=PORTFOLIO_TOOL,
         response_key="principal_recovery_rate",
+        temporal=CUMULATIVE_RATIO,
     ),
 
     BusinessMetric(
@@ -327,6 +437,7 @@ _METRICS = [
         source_tables=(LOANS, REPAYMENTS, SNAPSHOT),
         mcp_tool=PORTFOLIO_TOOL,
         response_key="fee_recovery_rate",
+        temporal=CUMULATIVE_RATIO,
     ),
 
     BusinessMetric(
@@ -346,6 +457,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=PORTFOLIO_TOOL,
         response_key="loan_closure_rate",
+        temporal=SNAPSHOT_RATIO,
     ),
 
     # ==========================================
@@ -364,6 +476,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=RISK_TOOL,
         response_key="current_loans",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -378,6 +491,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=RISK_TOOL,
         response_key="overdue_loans",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -398,6 +512,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=RISK_TOOL,
         response_key="delinquency_rate",
+        temporal=SNAPSHOT_RATIO,
     ),
 
     BusinessMetric(
@@ -417,6 +532,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=RISK_TOOL,
         response_key="avg_dpd",
+        temporal=SNAPSHOT_AVERAGE,
     ),
 
     BusinessMetric(
@@ -436,6 +552,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=RISK_TOOL,
         response_key="risk_exposure",
+        temporal=STOCK,
     ),
 
     BusinessMetric(
@@ -456,6 +573,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=RISK_TOOL,
         response_key="par_30",
+        temporal=SNAPSHOT_RATIO,
     ),
 
     BusinessMetric(
@@ -476,6 +594,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=RISK_TOOL,
         response_key="par_60",
+        temporal=SNAPSHOT_RATIO,
     ),
 
     BusinessMetric(
@@ -496,6 +615,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=RISK_TOOL,
         response_key="par_90",
+        temporal=SNAPSHOT_RATIO,
     ),
 
     BusinessMetric(
@@ -522,6 +642,7 @@ _METRICS = [
         source_tables=(SNAPSHOT,),
         mcp_tool=RISK_TOOL,
         response_key="dpd_distribution",
+        temporal=DISTRIBUTION,
     ),
 ]
 
@@ -567,6 +688,9 @@ def list_business_metrics(
             "category": metric.category,
             "unit": metric.unit,
             "mcp_tool": metric.mcp_tool,
+            "metric_type": metric.temporal.metric_type,
+            "temporal_scope": metric.temporal.temporal_scope,
+            "current_scope": metric.temporal.current_scope,
         }
         for metric in METRIC_REGISTRY.values()
         if category is None or metric.category == category

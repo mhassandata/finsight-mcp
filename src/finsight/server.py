@@ -13,7 +13,22 @@ from finsight.metrics import (
 from finsight.semantic import (
     resolve_business_term as resolve_term,
 )
+from datetime import date, datetime, timedelta, timezone
 
+from finsight.temporal import (
+    resolve_reporting_period as resolve_period,
+    custom_reporting_period,
+)
+
+from finsight.historical import (
+    get_data_coverage as historical_coverage,
+    get_period_financial_summary as period_summary,
+    get_historical_portfolio as historical_portfolio,
+)
+
+from finsight.trends import (
+    get_monthly_trends as monthly_trends,
+)
 
 mcp = MCPServer("FinSight MCP")
 
@@ -154,6 +169,207 @@ def resolve_business_term(term: str) -> dict:
     """
     return resolve_term(term)
 
+
+# ==========================================
+# TEMPORAL INTELLIGENCE TOOLS
+# ==========================================
+
+@mcp.tool()
+def get_data_coverage() -> dict:
+    """
+    Discover available historical financial data.
+
+    Returns observed transaction dates, validated
+    reporting coverage, snapshot dates and record counts.
+
+    Use this tool when checking whether a requested
+    historical reporting period is supported.
+    """
+    return historical_coverage()
+
+
+@mcp.tool()
+def resolve_reporting_period(
+    period: str,
+    reference_date: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> dict:
+    """
+    Convert business reporting periods into exact dates.
+
+    Supported periods:
+    - today
+    - yesterday
+    - this month
+    - last month
+    - last 7 days
+    - last 30 days
+    - this quarter
+    - last quarter
+    - this year
+    - last year
+    - custom
+
+    For custom periods, provide start_date and end_date
+    in YYYY-MM-DD format.
+
+    Relative periods use the current Pakistan calendar
+    date unless reference_date is explicitly supplied.
+
+    Date resolution does not guarantee data availability.
+    """
+
+    try:
+
+        reference = (
+            date.fromisoformat(reference_date)
+            if reference_date is not None
+            else datetime.now(
+                timezone(timedelta(hours=5))
+            ).date()
+        )
+
+        normalized = period.strip().lower()
+
+        if normalized == "custom":
+
+            if start_date is None or end_date is None:
+                raise ValueError(
+                    "Custom periods require start_date "
+                    "and end_date."
+                )
+
+            result = custom_reporting_period(
+                start_date,
+                end_date,
+            )
+
+        else:
+
+            if start_date is not None or end_date is not None:
+                raise ValueError(
+                    "Explicit dates require period='custom'."
+                )
+
+            result = resolve_period(
+                normalized,
+                reference,
+            )
+
+        return {
+            "status": "success",
+            "period": result.label,
+            "reference_date": reference.isoformat(),
+            "start_date": result.start_date.isoformat(),
+            "end_date": result.end_date.isoformat(),
+            "period_days": (
+                result.end_date - result.start_date
+            ).days + 1,
+            "timezone": "Asia/Karachi",
+            "coverage_validated": False,
+        }
+
+    except (ValueError, TypeError, AttributeError) as error:
+
+        return {
+            "status": "invalid_period",
+            "message": str(error),
+        }
+
+
+@mcp.tool()
+def get_period_financial_summary(
+    start_date: str,
+    end_date: str,
+) -> dict:
+    """
+    Return financial transaction totals for an inclusive
+    reporting date range in YYYY-MM-DD format.
+
+    Includes:
+    - Total loans disbursed during the period
+    - Total disbursement
+    - Applied fees
+    - Principal collections
+    - Fee collections
+    - Total collections
+
+    Use this tool for monthly, weekly, quarterly,
+    and custom-period transaction analytics.
+
+    Do not use cumulative lending summaries as a
+    substitute for period-specific financial totals.
+
+    Currency: PKR. Data source: synthetic.
+    """
+    return period_summary(
+        start_date,
+        end_date,
+    )
+
+
+@mcp.tool()
+def get_historical_portfolio(
+    report_date: str,
+) -> dict:
+    """
+    Return financial portfolio and risk positions
+    for an exact historical reporting date.
+
+    Date format: YYYY-MM-DD.
+
+    Includes:
+    - Active and closed loans
+    - Gross Loan Portfolio (GLP)
+    - Outstanding principal and fees
+    - Delinquency rate
+    - Risk exposure
+    - PAR30, PAR60 and PAR90
+    - DPD distribution
+    - Cumulative principal and fee recovery rates
+
+    Use exact snapshot dates. Never substitute another
+    reporting date if the requested snapshot is unavailable.
+
+    Currency: PKR. Data source: synthetic.
+    """
+    return historical_portfolio(report_date)
+
+
+@mcp.tool()
+def get_monthly_trends(
+    start_month: str,
+    end_month: str,
+    metric_ids: list[str] | None = None,
+) -> dict:
+    """
+    Return monthly financial trends and comparative
+    business analytics.
+
+    Month format: YYYY-MM.
+
+    Provide canonical metric IDs from the Financial
+    Business Metric Registry.
+
+    Calculation rules:
+    - Flow metrics: monthly transaction totals
+    - Stock metrics: exact month-end balances
+    - Recovery rates: cumulative through month-end
+    - Risk ratios: month-end calculations
+    - Financial growth: month-over-month percentage
+    - Percentage-based KPIs: percentage point changes
+
+    Supports registered scalar financial metrics.
+    DPD distributions require get_historical_portfolio.
+
+    Currency: PKR. Data source: synthetic.
+    """
+    return monthly_trends(
+        start_month,
+        end_month,
+        metric_ids,
+    )
 
 if __name__ == "__main__":
     mcp.run(transport="stdio")

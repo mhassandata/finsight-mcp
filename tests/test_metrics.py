@@ -9,7 +9,7 @@ from finsight.metrics import (
 
 
 def test_registry_version():
-    assert REGISTRY_VERSION == "1.0.0"
+    assert REGISTRY_VERSION == "1.1.0"
 
 
 def test_total_registered_metrics():

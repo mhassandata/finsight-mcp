@@ -10,7 +10,7 @@ def test_status():
 
     assert result["server_name"] == "FinSight MCP"
     assert result["status"] == "healthy"
-    assert result["stage"] == "semantic_intelligence"
+    assert result["stage"] == "temporal_intelligence"
     assert result["database_connected"] is True
     assert result["database_name"] == "finsight_db"
     assert result["database_user"] == "finsight_reader"
@@ -26,9 +26,14 @@ def test_status():
         "list_business_metrics",
         "get_metric_definition",
         "resolve_business_term",
-    }
+        "get_data_coverage",
+        "resolve_reporting_period",
+        "get_period_financial_summary",
+        "get_historical_portfolio",
+        "get_monthly_trends",
+}
 
-    assert len(result["available_tools"]) == 7
+    assert len(result["available_tools"]) == 12
     assert set(result["available_tools"]) == expected_tools
 
 
