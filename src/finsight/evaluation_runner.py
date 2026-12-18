@@ -9,29 +9,12 @@ from collections import deque
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
-from time import perf_counter
 
 from finsight.evaluation import DEFAULT_CASES, evaluate_case, load_cases
-
-
-def extract_tool_calls(result):
-    """Read actual Agents SDK function calls, not tool names in answer text."""
-    calls = []
-    for item in result.new_items:
-        if item.type != "tool_call_item":
-            continue
-        raw = item.raw_item
-        name = raw.get("name") if isinstance(raw, dict) else getattr(raw, "name", None)
-        args = raw.get("arguments") if isinstance(raw, dict) else getattr(raw, "arguments", None)
-        if not name:
-            continue
-        if isinstance(args, str):
-            try:
-                args = json.loads(args)
-            except ValueError:
-                pass  # Invalid JSON must fail argument checks, not be fabricated.
-        calls.append({"name": name, "arguments": args})
-    return calls
+from finsight.hybrid import MODES, execute_turn, extract_tool_calls
+from finsight.payload import (
+    PAYLOAD_MODES, llm_payload_scope, payload_server_class, summarize_payload,
+)
 
 
 def summarize(rows):
@@ -46,7 +29,27 @@ def summarize(rows):
             counts["passed"] += int(check["passed"])
     for counts in dimensions.values():
         counts["pass_rate_pct"] = round(100 * counts["passed"] / counts["total"], 2)
+    by_path = {}
+    for path in ("deterministic", "llm_fallback", "llm_only"):
+        group = [r for r in rows if r.get("execution_mode") == path]
+        if not group:
+            continue
+        completed = [r for r in group if r["status"] in ("passed", "failed")]
+        durations = [r["latency_seconds"] for r in completed if "latency_seconds" in r]
+        by_path[path] = {
+            "cases": len(group),
+            "passed": sum(r["status"] == "passed" for r in group),
+            "failed": sum(r["status"] == "failed" for r in group),
+            "errors": sum(r["status"] == "error" for r in group),
+            "api_requests": sum(r.get("api_requests", 0) for r in group),
+            "total_tokens": sum(r.get("total_tokens", 0) for r in group),
+            "estimated_cost_usd": str(sum((Decimal(r.get("estimated_cost_usd", "0"))
+                                           for r in group), Decimal("0"))),
+            "average_latency_seconds": round(sum(durations) / len(durations), 6)
+                                       if durations else None,
+        }
     return {
+        "execution_modes": by_path,
         "total_cases": len(rows), "evaluated": len(evaluated), "passed": passed,
         "failed": len(evaluated) - passed,
         "errors": sum(r["status"] == "error" for r in rows),
@@ -89,11 +92,16 @@ async def run_cases(cases, execute, budget_exceeded, memory_turns=6, progress=No
             messages.append({"role": "user", "content": case["question"]})
             try:
                 observed = await execute(messages)
-                answer = observed["answer"]
-                score = evaluate_case(case, answer, observed["tool_calls"])
-                history.append((case["question"], answer))
-                row = {**base, **observed, **score,
-                       "status": "passed" if score["passed"] else "failed"}
+                if observed.get("execution_status") == "error":
+                    row = {**base, **observed, "status": "error",
+                           "error_type": "RouteExecutionError"}
+                    stop_reason = "route_execution_error"
+                else:
+                    answer = observed["answer"]
+                    score = evaluate_case(case, answer, observed["tool_calls"])
+                    history.append((case["question"], answer))
+                    row = {**base, **observed, **score,
+                           "status": "passed" if score["passed"] else "failed"}
             except Exception as error:
                 row = {**base, "status": "error", "error_type": type(error).__name__}
                 stop_reason = "execution_error_possible_untracked_cost"
@@ -104,7 +112,8 @@ async def run_cases(cases, execute, budget_exceeded, memory_turns=6, progress=No
 
 
 def show_progress(row):
-    print(f"{row['case_id']} | {row['status'].upper()} | {row['category']}", flush=True)
+    path = f" | {row['execution_mode']}" if "execution_mode" in row else ""
+    print(f"{row['case_id']} | {row['status'].upper()} | {row['category']}{path}", flush=True)
     for check in row.get("failed_checks", []):
         print(f"  - {check['dimension']}: {check['check']}", flush=True)
     if row["status"] == "error":
@@ -115,6 +124,7 @@ async def run_live(args):
     # Import the production agent only for live evaluation, not offline tests.
     from finsight.agent import AGENT_INSTRUCTIONS, PROJECT_ROOT
     from finsight.usage import UsageTracker
+    from finsight.profiler import ToolProfiler, profiled_server_class, profile_report
     from agents import Agent, Runner, ModelSettings
     from agents.mcp import MCPServerStdio
 
@@ -138,9 +148,14 @@ async def run_live(args):
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists():
         raise FileExistsError("Report path already exists")
-    print(f"Model: {model} | Cases: {len(cases)} | Soft budget: ${budget}", flush=True)
+    mode = getattr(args, "mode", "llm-only")
+    payload_mode = getattr(args, "payload_mode", "compact")
+    print(f"Model: {model} | Mode: {mode} | Payload: {payload_mode} | Cases: {len(cases)} | Soft budget: ${budget}", flush=True)
 
-    async with MCPServerStdio(name="FinSight MCP Server", params={
+    profiler = ToolProfiler() if args.profile else None
+    server_class = profiled_server_class(MCPServerStdio, profiler) if profiler is not None else MCPServerStdio
+    server_class = payload_server_class(server_class)
+    async with server_class(name="FinSight MCP Server", params={
         "command": sys.executable, "args": ["-m", "finsight.server"], "cwd": str(PROJECT_ROOT),
     }, cache_tools_list=True, client_session_timeout_seconds=30) as server:
         tools = await server.list_tools()
@@ -150,25 +165,42 @@ async def run_live(args):
                       mcp_servers=[server])
 
         async def execute(messages):
-            start = perf_counter()
-            result = await Runner.run(agent, messages, max_turns=8)
-            elapsed = perf_counter() - start
-            usage = result.context_wrapper.usage
-            cost = tracker.record(usage)
-            return {"answer": str(result.final_output), "tool_calls": extract_tool_calls(result),
-                    "api_requests": usage.requests, "input_tokens": usage.input_tokens,
-                    "output_tokens": usage.output_tokens, "total_tokens": usage.total_tokens,
-                    "estimated_cost_usd": str(cost), "latency_seconds": round(elapsed, 3)}
+            payload_records = []
+
+            async def run_llm(context):
+                with llm_payload_scope(payload_mode, payload_records):
+                    return await Runner.run(agent, context, max_turns=8)
+
+            observed = await execute_turn(
+                messages, server.call_tool, run_llm, tracker,
+                mode=mode, profiler=profiler,
+            )
+            observed["llm_payload_profile"] = payload_records
+            return observed
 
         rows = await run_cases(cases, execute, lambda: tracker.budget_exceeded,
                                memory_turns=memory_turns, progress=show_progress)
 
-    report = {"model": model, "started_at_utc": started.isoformat(),
+    report = {"model": model, "execution_mode": mode, "payload_mode": payload_mode,
+              "started_at_utc": started.isoformat(),
               "dataset_sha256": hashlib.sha256(args.cases.read_bytes()).hexdigest(),
               "instructions_sha256": hashlib.sha256(AGENT_INSTRUCTIONS.encode()).hexdigest(),
               "memory_turns": memory_turns, "max_output_tokens": max_tokens,
               "soft_budget_usd": str(budget), "estimated_session_cost_usd": str(tracker.total_cost),
               "summary": summarize(rows), "cases": rows}
+    report["payload_code_sha256"] = hashlib.sha256(
+        (PROJECT_ROOT / "src" / "finsight" / "payload.py").read_bytes()
+    ).hexdigest()
+    report["summary"]["llm_payload"] = summarize_payload(
+        [record for row in rows for record in row.get("llm_payload_profile", [])]
+    )
+    if mode == "hybrid":
+        report["routing_code_sha256"] = {
+            name: hashlib.sha256((PROJECT_ROOT / "src" / "finsight" / name).read_bytes()).hexdigest()
+            for name in ("router.py", "route_executor.py", "hybrid.py")
+        }
+    if profiler is not None:
+        report["profiling"] = profile_report(report)
     # Exclusive creation protects an existing baseline report.
     with output.open("x", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2, ensure_ascii=False)
@@ -185,6 +217,11 @@ def main():
     parser.add_argument("--budget", default="0.05", help="Estimated soft USD budget; a running case can exceed it")
     parser.add_argument("--limit", type=int, help="Run only the first N cases")
     parser.add_argument("--output", type=Path, help="New JSON report path")
+    parser.add_argument("--mode", choices=MODES, default="llm-only",
+                        help="Keep original baseline by default; opt in to hybrid routing")
+    parser.add_argument("--profile", action="store_true", help="Record client-side MCP timing and response size")
+    parser.add_argument("--payload-mode", choices=PAYLOAD_MODES, default="compact",
+                        help="Set LLM-bound MCP text representation; original is the control")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")

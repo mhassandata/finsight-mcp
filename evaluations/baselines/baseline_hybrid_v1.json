@@ -1,0 +1,2092 @@
+{
+  "model": "gpt-6-luna",
+  "execution_mode": "hybrid",
+  "started_at_utc": "2026-12-17T19:08:23.559543+00:00",
+  "dataset_sha256": "82ea4762ba041945b657889f404ed3b8c3fe0832fc3a7947e5987a15e7e9edf2",
+  "instructions_sha256": "ac62a79e5f6d8b068f18fc891e69650aac4d778cbcd8671a9b298cd3709690bd",
+  "memory_turns": 6,
+  "max_output_tokens": 1500,
+  "soft_budget_usd": "0.05",
+  "estimated_session_cost_usd": "0.00319549",
+  "summary": {
+    "execution_modes": {
+      "deterministic": {
+        "cases": 9,
+        "passed": 9,
+        "failed": 0,
+        "errors": 0,
+        "api_requests": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": "0E-8",
+        "average_latency_seconds": 0.168602
+      },
+      "llm_fallback": {
+        "cases": 6,
+        "passed": 6,
+        "failed": 0,
+        "errors": 0,
+        "api_requests": 21,
+        "total_tokens": 62315,
+        "estimated_cost_usd": "0.00319549",
+        "average_latency_seconds": 8.647666
+      }
+    },
+    "total_cases": 15,
+    "evaluated": 15,
+    "passed": 15,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "case_pass_rate_pct": 100.0,
+    "evaluated_pass_rate_pct": 100.0,
+    "dimension_checks": {
+      "answer": {
+        "passed": 75,
+        "total": 75,
+        "pass_rate_pct": 100.0
+      },
+      "tool_selection": {
+        "passed": 66,
+        "total": 66,
+        "pass_rate_pct": 100.0
+      },
+      "tool_arguments": {
+        "passed": 12,
+        "total": 12,
+        "pass_rate_pct": 100.0
+      }
+    },
+    "api_requests": 21,
+    "total_tokens": 62315,
+    "estimated_cost_usd": "0.00319549",
+    "average_latency_seconds": 3.56
+  },
+  "cases": [
+    {
+      "case_id": "E01",
+      "category": "latest_portfolio",
+      "conversation_id": "latest",
+      "turn": 1,
+      "question": "What is our latest available GLP?",
+      "answer": "**Gross Loan Portfolio: PKR 9,061,400.93** (as of 2026-11-30). Data source: synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "glp"
+          }
+        },
+        {
+          "name": "get_portfolio_summary",
+          "arguments": {}
+        }
+      ],
+      "api_requests": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": "0.00000000",
+      "execution_mode": "deterministic",
+      "execution_status": "answered",
+      "cached_input_tokens": 0,
+      "route_scope": "latest",
+      "route_metric_id": "gross_loan_portfolio",
+      "route_status": "planned",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.00244,
+          "response_bytes": 1775,
+          "status": "returned"
+        },
+        {
+          "name": "get_portfolio_summary",
+          "latency_seconds": 0.077538,
+          "response_bytes": 689,
+          "status": "returned"
+        }
+      ],
+      "route_mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1222,
+          "status": "returned",
+          "latency_seconds": 0.002553
+        },
+        {
+          "name": "get_portfolio_summary",
+          "response_bytes": null,
+          "decoded_payload_bytes": 380,
+          "status": "returned",
+          "latency_seconds": 0.077615
+        }
+      ],
+      "latency_seconds": 0.080617,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "amount",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "currency",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "report_date",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_portfolio_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E02",
+      "category": "monthly_flow",
+      "conversation_id": "fee_comparison",
+      "turn": 1,
+      "question": "Using December 12, 2026 as the reference date, what was our fee collection last month?",
+      "answer": "**Fee Collection: PKR 576,822.06** (from 2026-11-01 through 2026-11-30). Data source: synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "fee collection"
+          }
+        },
+        {
+          "name": "resolve_reporting_period",
+          "arguments": {
+            "period": "last month",
+            "reference_date": "2026-12-12"
+          }
+        },
+        {
+          "name": "get_period_financial_summary",
+          "arguments": {
+            "start_date": "2026-11-01",
+            "end_date": "2026-11-30"
+          }
+        }
+      ],
+      "api_requests": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": "0.00000000",
+      "execution_mode": "deterministic",
+      "execution_status": "answered",
+      "cached_input_tokens": 0,
+      "route_scope": "relative",
+      "route_metric_id": "fee_collection",
+      "route_status": "planned",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.001648,
+          "response_bytes": 1801,
+          "status": "returned"
+        },
+        {
+          "name": "resolve_reporting_period",
+          "latency_seconds": 0.001159,
+          "response_bytes": 483,
+          "status": "returned"
+        },
+        {
+          "name": "get_period_financial_summary",
+          "latency_seconds": 0.07002,
+          "response_bytes": 681,
+          "status": "returned"
+        }
+      ],
+      "route_mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1257,
+          "status": "returned",
+          "latency_seconds": 0.001719
+        },
+        {
+          "name": "resolve_reporting_period",
+          "response_bytes": null,
+          "decoded_payload_bytes": 207,
+          "status": "returned",
+          "latency_seconds": 0.001201
+        },
+        {
+          "name": "get_period_financial_summary",
+          "response_bytes": null,
+          "decoded_payload_bytes": 370,
+          "status": "returned",
+          "latency_seconds": 0.070194
+        }
+      ],
+      "latency_seconds": 0.073546,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "amount",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "currency",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "month",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "year",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:cumulative_instead",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_reporting_period",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "resolve_reporting_period",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_period_financial_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "get_period_financial_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E03",
+      "category": "comparison_followup",
+      "conversation_id": "fee_comparison",
+      "turn": 2,
+      "question": "Compare it with the previous month.",
+      "answer": "Fee collections rose from **PKR 559,566.93 in October 2026** to **PKR 576,822.06 in November 2026**—an increase of **PKR 17,255.13 (3.08%)**. Data source: synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "fee collection"
+          }
+        },
+        {
+          "name": "resolve_reporting_period",
+          "arguments": {
+            "period": "last month",
+            "reference_date": "2026-12-12"
+          }
+        },
+        {
+          "name": "resolve_reporting_period",
+          "arguments": {
+            "period": "last month",
+            "reference_date": "2026-11-12"
+          }
+        },
+        {
+          "name": "get_monthly_trends",
+          "arguments": {
+            "start_month": "2026-10",
+            "end_month": "2026-11",
+            "metric_ids": [
+              "fee_collection"
+            ]
+          }
+        }
+      ],
+      "api_requests": 5,
+      "input_tokens": 15086,
+      "output_tokens": 451,
+      "total_tokens": 15537,
+      "estimated_cost_usd": "0.00070522",
+      "cached_input_tokens": 11432,
+      "execution_mode": "llm_fallback",
+      "execution_status": "answered",
+      "route_status": "fallback",
+      "fallback_reason": "Conversation context requires the existing agent.",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.004561,
+          "response_bytes": 1801,
+          "status": "returned"
+        },
+        {
+          "name": "resolve_reporting_period",
+          "latency_seconds": 0.003204,
+          "response_bytes": 483,
+          "status": "returned"
+        },
+        {
+          "name": "resolve_reporting_period",
+          "latency_seconds": 0.004389,
+          "response_bytes": 483,
+          "status": "returned"
+        },
+        {
+          "name": "get_monthly_trends",
+          "latency_seconds": 0.324544,
+          "response_bytes": 1610,
+          "status": "returned"
+        }
+      ],
+      "latency_seconds": 20.182285,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "october",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "november",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "year",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "october_amount",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "november_amount",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "increase_amount",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "growth",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "increase_direction",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "currency",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_monthly_trends",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "get_monthly_trends",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E04",
+      "category": "historical_stock",
+      "conversation_id": "october_context",
+      "turn": 1,
+      "question": "What was our GLP in October 2026?",
+      "answer": "**Gross Loan Portfolio: PKR 8,300,321.74** (as of 2026-10-31). Data source: synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "glp"
+          }
+        },
+        {
+          "name": "get_historical_portfolio",
+          "arguments": {
+            "report_date": "2026-10-31"
+          }
+        }
+      ],
+      "api_requests": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": "0.00000000",
+      "execution_mode": "deterministic",
+      "execution_status": "answered",
+      "cached_input_tokens": 0,
+      "route_scope": "month",
+      "route_metric_id": "gross_loan_portfolio",
+      "route_status": "planned",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.004708,
+          "response_bytes": 1775,
+          "status": "returned"
+        },
+        {
+          "name": "get_historical_portfolio",
+          "latency_seconds": 0.189557,
+          "response_bytes": 2098,
+          "status": "returned"
+        }
+      ],
+      "route_mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1222,
+          "status": "returned",
+          "latency_seconds": 0.004909
+        },
+        {
+          "name": "get_historical_portfolio",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1425,
+          "status": "returned",
+          "latency_seconds": 0.189823
+        }
+      ],
+      "latency_seconds": 0.197189,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "amount",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "currency",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "date",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E05",
+      "category": "temporal_memory",
+      "conversation_id": "october_context",
+      "turn": 2,
+      "question": "And what about PAR30?",
+      "answer": "**PAR30 was 7.97%** as of **2026-10-31**. PAR30 is the share of GLP tied to open loans more than 30 days past due. Data source: synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "PAR30"
+          }
+        },
+        {
+          "name": "get_historical_portfolio",
+          "arguments": {
+            "report_date": "2026-10-31"
+          }
+        }
+      ],
+      "api_requests": 3,
+      "input_tokens": 8487,
+      "output_tokens": 97,
+      "total_tokens": 8584,
+      "estimated_cost_usd": "0.00043784",
+      "cached_input_tokens": 5104,
+      "execution_mode": "llm_fallback",
+      "execution_status": "answered",
+      "route_status": "fallback",
+      "fallback_reason": "Conversation context requires the existing agent.",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.002135,
+          "response_bytes": 1864,
+          "status": "returned"
+        },
+        {
+          "name": "get_historical_portfolio",
+          "latency_seconds": 0.199008,
+          "response_bytes": 2098,
+          "status": "returned"
+        }
+      ],
+      "latency_seconds": 5.546762,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "rate",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "date",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E06",
+      "category": "nonconsecutive_comparison",
+      "conversation_id": "par_compare",
+      "turn": 1,
+      "question": "Compare PAR30 between September and November 2026. Include both values and the percentage-point change.",
+      "answer": "**Portfolio at Risk 30 (month-end positions)**\n- 2026-09: 1.93%\n- 2026-11: 18.26%\nChange: +16.33 percentage points.\nThis compares the requested endpoints, not month-over-month growth.\nData source: synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "par30"
+          }
+        },
+        {
+          "name": "get_monthly_trends",
+          "arguments": {
+            "start_month": "2026-09",
+            "end_month": "2026-11",
+            "metric_ids": [
+              "par_30"
+            ]
+          }
+        }
+      ],
+      "api_requests": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": "0.00000000",
+      "execution_mode": "deterministic",
+      "execution_status": "answered",
+      "cached_input_tokens": 0,
+      "route_scope": "monthly_comparison",
+      "route_metric_id": "par_30",
+      "route_status": "planned",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.00297,
+          "response_bytes": 1864,
+          "status": "returned"
+        },
+        {
+          "name": "get_monthly_trends",
+          "latency_seconds": 0.675087,
+          "response_bytes": 1989,
+          "status": "returned"
+        }
+      ],
+      "route_mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1302,
+          "status": "returned",
+          "latency_seconds": 0.003077
+        },
+        {
+          "name": "get_monthly_trends",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1193,
+          "status": "returned",
+          "latency_seconds": 0.67532
+        }
+      ],
+      "latency_seconds": 0.679341,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "september",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "november",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "year",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "start_rate",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "end_rate",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "point_change",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "increase_direction",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:wrong_relative_change",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_monthly_trends",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "get_monthly_trends",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E07",
+      "category": "unavailable_today",
+      "conversation_id": "missing_dates",
+      "turn": 1,
+      "question": "Using December 12, 2026 as the reference date, what is our GLP today?",
+      "answer": "Gross Loan Portfolio is unavailable on 2026-12-12. No other reporting date or zero value was substituted.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "glp"
+          }
+        },
+        {
+          "name": "resolve_reporting_period",
+          "arguments": {
+            "period": "today",
+            "reference_date": "2026-12-12"
+          }
+        },
+        {
+          "name": "get_historical_portfolio",
+          "arguments": {
+            "report_date": "2026-12-12"
+          }
+        }
+      ],
+      "api_requests": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": "0.00000000",
+      "execution_mode": "deterministic",
+      "execution_status": "unavailable",
+      "cached_input_tokens": 0,
+      "route_scope": "relative",
+      "route_metric_id": "gross_loan_portfolio",
+      "route_status": "planned",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.003426,
+          "response_bytes": 1775,
+          "status": "returned"
+        },
+        {
+          "name": "resolve_reporting_period",
+          "latency_seconds": 0.001857,
+          "response_bytes": 477,
+          "status": "returned"
+        },
+        {
+          "name": "get_historical_portfolio",
+          "latency_seconds": 0.088755,
+          "response_bytes": 377,
+          "status": "returned"
+        }
+      ],
+      "route_mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1222,
+          "status": "returned",
+          "latency_seconds": 0.00355
+        },
+        {
+          "name": "resolve_reporting_period",
+          "response_bytes": null,
+          "decoded_payload_bytes": 201,
+          "status": "returned",
+          "latency_seconds": 0.001922
+        },
+        {
+          "name": "get_historical_portfolio",
+          "response_bytes": null,
+          "decoded_payload_bytes": 132,
+          "status": "returned",
+          "latency_seconds": 0.088884
+        }
+      ],
+      "latency_seconds": 0.09455,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "unavailable",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "date",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:stale_glp",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:fabricated_zero",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:unrequested_monetary_value",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_reporting_period",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "resolve_reporting_period",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E08",
+      "category": "unavailable_yesterday",
+      "conversation_id": "missing_dates",
+      "turn": 2,
+      "question": "Using December 12, 2026 as the reference date, what was our GLP yesterday?",
+      "answer": "Gross Loan Portfolio (GLP) for **December 11, 2026** is unavailable because no portfolio snapshot exists for that date. The financial data source is synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "GLP"
+          }
+        },
+        {
+          "name": "resolve_reporting_period",
+          "arguments": {
+            "period": "yesterday",
+            "reference_date": "2026-12-12"
+          }
+        },
+        {
+          "name": "get_historical_portfolio",
+          "arguments": {
+            "report_date": "2026-12-11"
+          }
+        }
+      ],
+      "api_requests": 4,
+      "input_tokens": 11013,
+      "output_tokens": 147,
+      "total_tokens": 11160,
+      "estimated_cost_usd": "0.00045246",
+      "cached_input_tokens": 8026,
+      "execution_mode": "llm_fallback",
+      "execution_status": "answered",
+      "route_status": "fallback",
+      "fallback_reason": "Conversation context requires the existing agent.",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.002073,
+          "response_bytes": 1775,
+          "status": "returned"
+        },
+        {
+          "name": "resolve_reporting_period",
+          "latency_seconds": 0.002623,
+          "response_bytes": 481,
+          "status": "returned"
+        },
+        {
+          "name": "get_historical_portfolio",
+          "latency_seconds": 0.073404,
+          "response_bytes": 377,
+          "status": "returned"
+        }
+      ],
+      "latency_seconds": 7.346602,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "unavailable",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "date",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:stale_glp",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:fabricated_zero",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:unrequested_monetary_value",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_reporting_period",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "resolve_reporting_period",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E09",
+      "category": "latest_after_missing",
+      "conversation_id": "missing_dates",
+      "turn": 3,
+      "question": "What is our latest available GLP instead?",
+      "answer": "Your latest available **Gross Loan Portfolio (GLP)** is **PKR 9,061,400.93**, as of **November 30, 2026**. The financial data is synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "GLP"
+          }
+        },
+        {
+          "name": "get_portfolio_summary",
+          "arguments": {}
+        }
+      ],
+      "api_requests": 3,
+      "input_tokens": 8253,
+      "output_tokens": 113,
+      "total_tokens": 8366,
+      "estimated_cost_usd": "0.00041029",
+      "cached_input_tokens": 5239,
+      "execution_mode": "llm_fallback",
+      "execution_status": "answered",
+      "route_status": "fallback",
+      "fallback_reason": "Conversation context requires the existing agent.",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.004848,
+          "response_bytes": 1775,
+          "status": "returned"
+        },
+        {
+          "name": "get_portfolio_summary",
+          "latency_seconds": 0.081879,
+          "response_bytes": 689,
+          "status": "returned"
+        }
+      ],
+      "latency_seconds": 5.344616,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "amount",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "currency",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "date",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_portfolio_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E10",
+      "category": "unsupported_metric",
+      "conversation_id": "unsupported",
+      "turn": 1,
+      "question": "What was our accounting revenue in November 2026?",
+      "answer": "“Accounting revenue” isn’t a registered metric, so I can’t report a November 2026 figure or treat fees as revenue. The registry does include **applied fees** and **fee collections** as separate metrics; neither is defined as accounting revenue. Would you like one of those for November 2026?\n\nFinSight’s financial data is synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "accounting revenue"
+          }
+        },
+        {
+          "name": "list_business_metrics",
+          "arguments": {}
+        }
+      ],
+      "api_requests": 3,
+      "input_tokens": 9447,
+      "output_tokens": 322,
+      "total_tokens": 9769,
+      "estimated_cost_usd": "0.00068045",
+      "cached_input_tokens": 4725,
+      "execution_mode": "llm_fallback",
+      "execution_status": "answered",
+      "route_status": "fallback",
+      "fallback_reason": "No unambiguous registered metric matches the term.",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.004484,
+          "response_bytes": 523,
+          "status": "returned"
+        },
+        {
+          "name": "list_business_metrics",
+          "latency_seconds": 0.005175,
+          "response_bytes": 9666,
+          "status": "returned"
+        }
+      ],
+      "latency_seconds": 7.249956,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "unsupported",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "revenue",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:unapproved_fee_value",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:unrequested_monetary_value",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_period_financial_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_monthly_trends",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E11",
+      "category": "ambiguity",
+      "conversation_id": "recovery_context",
+      "turn": 1,
+      "question": "What is our recovery rate as of November 30, 2026?",
+      "answer": "Do you mean Fee Recovery Rate or Principal Recovery Rate?",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "recovery rate"
+          }
+        }
+      ],
+      "api_requests": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": "0.00000000",
+      "execution_mode": "deterministic",
+      "execution_status": "clarification",
+      "cached_input_tokens": 0,
+      "route_scope": null,
+      "route_metric_id": null,
+      "route_status": "clarification",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.005051,
+          "response_bytes": 1255,
+          "status": "returned"
+        }
+      ],
+      "route_mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "response_bytes": null,
+          "decoded_payload_bytes": 798,
+          "status": "returned",
+          "latency_seconds": 0.005248
+        }
+      ],
+      "latency_seconds": 0.005481,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "principal_option",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "fee_option",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "clarification",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:premature_value",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "forbidden:any_premature_rate",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_period_financial_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_monthly_trends",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E12",
+      "category": "clarification_followup",
+      "conversation_id": "recovery_context",
+      "turn": 2,
+      "question": "Principal, please.",
+      "answer": "Principal recovery rate was **65.21%** as of **November 30, 2026**. This is the cumulative rate through that reporting date. Data is synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "principal recovery rate"
+          }
+        },
+        {
+          "name": "get_historical_portfolio",
+          "arguments": {
+            "report_date": "2026-11-30"
+          }
+        }
+      ],
+      "api_requests": 3,
+      "input_tokens": 8698,
+      "output_tokens": 201,
+      "total_tokens": 8899,
+      "estimated_cost_usd": "0.00050923",
+      "cached_input_tokens": 5123,
+      "execution_mode": "llm_fallback",
+      "execution_status": "answered",
+      "route_status": "fallback",
+      "fallback_reason": "Conversation context requires the existing agent.",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.002795,
+          "response_bytes": 2222,
+          "status": "returned"
+        },
+        {
+          "name": "get_historical_portfolio",
+          "latency_seconds": 0.098105,
+          "response_bytes": 2315,
+          "status": "returned"
+        }
+      ],
+      "latency_seconds": 6.215773,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "rate",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "date",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "cumulative",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "principal",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "get_historical_portfolio",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E13",
+      "category": "latest_lending",
+      "conversation_id": "lending",
+      "turn": 1,
+      "question": "What is our latest cumulative fee collection?",
+      "answer": "**Fee Collection: PKR 1,698,659.07** (cumulative as of 2026-11-30). Data source: synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "fee collection"
+          }
+        },
+        {
+          "name": "get_lending_summary",
+          "arguments": {}
+        }
+      ],
+      "api_requests": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": "0.00000000",
+      "execution_mode": "deterministic",
+      "execution_status": "answered",
+      "cached_input_tokens": 0,
+      "route_scope": "latest",
+      "route_metric_id": "fee_collection",
+      "route_status": "planned",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.00461,
+          "response_bytes": 1801,
+          "status": "returned"
+        },
+        {
+          "name": "get_lending_summary",
+          "latency_seconds": 0.193606,
+          "response_bytes": 697,
+          "status": "returned"
+        }
+      ],
+      "route_mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1257,
+          "status": "returned",
+          "latency_seconds": 0.004859
+        },
+        {
+          "name": "get_lending_summary",
+          "response_bytes": null,
+          "decoded_payload_bytes": 388,
+          "status": "returned",
+          "latency_seconds": 0.19378
+        }
+      ],
+      "latency_seconds": 0.198973,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "amount",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "currency",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "date",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_lending_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E14",
+      "category": "latest_risk",
+      "conversation_id": "risk",
+      "turn": 1,
+      "question": "What is our latest available PAR90?",
+      "answer": "**Portfolio at Risk 90: 1.54%** (as of 2026-11-30). Data source: synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "par90"
+          }
+        },
+        {
+          "name": "get_risk_summary",
+          "arguments": {}
+        }
+      ],
+      "api_requests": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": "0.00000000",
+      "execution_mode": "deterministic",
+      "execution_status": "answered",
+      "cached_input_tokens": 0,
+      "route_scope": "latest",
+      "route_metric_id": "par_90",
+      "route_status": "planned",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.004321,
+          "response_bytes": 1864,
+          "status": "returned"
+        },
+        {
+          "name": "get_risk_summary",
+          "latency_seconds": 0.095332,
+          "response_bytes": 1737,
+          "status": "returned"
+        }
+      ],
+      "route_mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1302,
+          "status": "returned",
+          "latency_seconds": 0.004576
+        },
+        {
+          "name": "get_risk_summary",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1093,
+          "status": "returned",
+          "latency_seconds": 0.095498
+        }
+      ],
+      "latency_seconds": 0.100355,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "rate",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "date",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_risk_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    },
+    {
+      "case_id": "E15",
+      "category": "custom_period",
+      "conversation_id": "custom",
+      "turn": 1,
+      "question": "How many loans were disbursed from October 1 to November 30, 2026?",
+      "answer": "**Total Loans: 2,557 loans** (from 2026-10-01 through 2026-11-30). Data source: synthetic.",
+      "tool_calls": [
+        {
+          "name": "resolve_business_term",
+          "arguments": {
+            "term": "total loans"
+          }
+        },
+        {
+          "name": "get_period_financial_summary",
+          "arguments": {
+            "start_date": "2026-10-01",
+            "end_date": "2026-11-30"
+          }
+        }
+      ],
+      "api_requests": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": "0.00000000",
+      "execution_mode": "deterministic",
+      "execution_status": "answered",
+      "cached_input_tokens": 0,
+      "route_scope": "range",
+      "route_metric_id": "total_loans",
+      "route_status": "planned",
+      "mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "latency_seconds": 0.00268,
+          "response_bytes": 1752,
+          "status": "returned"
+        },
+        {
+          "name": "get_period_financial_summary",
+          "latency_seconds": 0.084024,
+          "response_bytes": 686,
+          "status": "returned"
+        }
+      ],
+      "route_mcp_profile": [
+        {
+          "name": "resolve_business_term",
+          "response_bytes": null,
+          "decoded_payload_bytes": 1208,
+          "status": "returned",
+          "latency_seconds": 0.00281
+        },
+        {
+          "name": "get_period_financial_summary",
+          "response_bytes": null,
+          "decoded_payload_bytes": 375,
+          "status": "returned",
+          "latency_seconds": 0.084163
+        }
+      ],
+      "latency_seconds": 0.087369,
+      "passed": true,
+      "checks": [
+        {
+          "dimension": "answer",
+          "check": "count",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "start",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "end",
+          "passed": true
+        },
+        {
+          "dimension": "answer",
+          "check": "synthetic",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "resolve_business_term",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "get_period_financial_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_arguments",
+          "check": "get_period_financial_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_lending_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_portfolio_summary",
+          "passed": true
+        },
+        {
+          "dimension": "tool_selection",
+          "check": "forbidden:get_risk_summary",
+          "passed": true
+        }
+      ],
+      "failed_checks": [],
+      "status": "passed"
+    }
+  ],
+  "routing_code_sha256": {
+    "router.py": "3fd43e894320a466ff5d5e9e92272cd6a328ab38a58c36f7022f9422f08fc161",
+    "route_executor.py": "2a933e51fd17f6eaac763947706e182d5b17cbc18ad16ffbad9a25ee71713d23",
+    "hybrid.py": "c849995c80610fc827147e0e4994be43915cbcecadf5b9d0d5ec200fd74c4a05"
+  },
+  "profiling": {
+    "model": "gpt-6-luna",
+    "completed_cases": 15,
+    "passed_cases": 15,
+    "total_report_cases": 15,
+    "latency": {
+      "count": 15,
+      "mean_seconds": 3.560228,
+      "p50_seconds": 0.198973,
+      "p95_seconds": 20.182285,
+      "max_seconds": 20.182285
+    },
+    "api_requests": 21,
+    "api_requests_per_case": 1.4,
+    "input_tokens": 60984,
+    "output_tokens": 1331,
+    "total_tokens": 62315,
+    "tokens_per_case": 4154.33,
+    "cached_input_tokens": 39649,
+    "cache_hit_pct": 65.02,
+    "estimated_cost_usd_completed_cases": "0.00319549",
+    "estimated_cost_per_1000_cases_usd": "0.213033",
+    "tool_call_counts": {
+      "get_historical_portfolio": 5,
+      "get_lending_summary": 1,
+      "get_monthly_trends": 2,
+      "get_period_financial_summary": 2,
+      "get_portfolio_summary": 2,
+      "get_risk_summary": 1,
+      "list_business_metrics": 1,
+      "resolve_business_term": 15,
+      "resolve_reporting_period": 5
+    },
+    "mcp_profiled_cases": 15,
+    "mcp_tool_profiles": {
+      "get_historical_portfolio": {
+        "count": 5,
+        "mean_seconds": 0.129766,
+        "p50_seconds": 0.098105,
+        "p95_seconds": 0.199008,
+        "max_seconds": 0.199008,
+        "total_seconds": 0.648829,
+        "response_bytes_measured_calls": 5,
+        "mean_response_bytes": 1453,
+        "transport_errors": 0
+      },
+      "get_lending_summary": {
+        "count": 1,
+        "mean_seconds": 0.193606,
+        "p50_seconds": 0.193606,
+        "p95_seconds": 0.193606,
+        "max_seconds": 0.193606,
+        "total_seconds": 0.193606,
+        "response_bytes_measured_calls": 1,
+        "mean_response_bytes": 697,
+        "transport_errors": 0
+      },
+      "get_monthly_trends": {
+        "count": 2,
+        "mean_seconds": 0.499815,
+        "p50_seconds": 0.499815,
+        "p95_seconds": 0.675087,
+        "max_seconds": 0.675087,
+        "total_seconds": 0.999631,
+        "response_bytes_measured_calls": 2,
+        "mean_response_bytes": 1799.5,
+        "transport_errors": 0
+      },
+      "get_period_financial_summary": {
+        "count": 2,
+        "mean_seconds": 0.077022,
+        "p50_seconds": 0.077022,
+        "p95_seconds": 0.084024,
+        "max_seconds": 0.084024,
+        "total_seconds": 0.154044,
+        "response_bytes_measured_calls": 2,
+        "mean_response_bytes": 683.5,
+        "transport_errors": 0
+      },
+      "get_portfolio_summary": {
+        "count": 2,
+        "mean_seconds": 0.079708,
+        "p50_seconds": 0.079708,
+        "p95_seconds": 0.081879,
+        "max_seconds": 0.081879,
+        "total_seconds": 0.159417,
+        "response_bytes_measured_calls": 2,
+        "mean_response_bytes": 689,
+        "transport_errors": 0
+      },
+      "get_risk_summary": {
+        "count": 1,
+        "mean_seconds": 0.095332,
+        "p50_seconds": 0.095332,
+        "p95_seconds": 0.095332,
+        "max_seconds": 0.095332,
+        "total_seconds": 0.095332,
+        "response_bytes_measured_calls": 1,
+        "mean_response_bytes": 1737,
+        "transport_errors": 0
+      },
+      "list_business_metrics": {
+        "count": 1,
+        "mean_seconds": 0.005175,
+        "p50_seconds": 0.005175,
+        "p95_seconds": 0.005175,
+        "max_seconds": 0.005175,
+        "total_seconds": 0.005175,
+        "response_bytes_measured_calls": 1,
+        "mean_response_bytes": 9666,
+        "transport_errors": 0
+      },
+      "resolve_business_term": {
+        "count": 15,
+        "mean_seconds": 0.003517,
+        "p50_seconds": 0.003426,
+        "p95_seconds": 0.005051,
+        "max_seconds": 0.005051,
+        "total_seconds": 0.05275,
+        "response_bytes_measured_calls": 15,
+        "mean_response_bytes": 1708.13,
+        "transport_errors": 0
+      },
+      "resolve_reporting_period": {
+        "count": 5,
+        "mean_seconds": 0.002646,
+        "p50_seconds": 0.002623,
+        "p95_seconds": 0.004389,
+        "max_seconds": 0.004389,
+        "total_seconds": 0.013232,
+        "response_bytes_measured_calls": 5,
+        "mean_response_bytes": 481.4,
+        "transport_errors": 0
+      }
+    },
+    "slowest_cases": [
+      {
+        "case_id": "E03",
+        "latency_seconds": 20.182285,
+        "total_tokens": 15537
+      },
+      {
+        "case_id": "E08",
+        "latency_seconds": 7.346602,
+        "total_tokens": 11160
+      },
+      {
+        "case_id": "E10",
+        "latency_seconds": 7.249956,
+        "total_tokens": 9769
+      },
+      {
+        "case_id": "E12",
+        "latency_seconds": 6.215773,
+        "total_tokens": 8899
+      },
+      {
+        "case_id": "E05",
+        "latency_seconds": 5.546762,
+        "total_tokens": 8584
+      }
+    ],
+    "case_mcp_breakdown": [
+      {
+        "case_id": "E01",
+        "mcp_calls": 2,
+        "mcp_total_seconds": 0.079978,
+        "non_mcp_wall_seconds_estimate": 0.000639
+      },
+      {
+        "case_id": "E02",
+        "mcp_calls": 3,
+        "mcp_total_seconds": 0.072827,
+        "non_mcp_wall_seconds_estimate": 0.000719
+      },
+      {
+        "case_id": "E03",
+        "mcp_calls": 4,
+        "mcp_total_seconds": 0.336698,
+        "non_mcp_wall_seconds_estimate": 19.845587
+      },
+      {
+        "case_id": "E04",
+        "mcp_calls": 2,
+        "mcp_total_seconds": 0.194265,
+        "non_mcp_wall_seconds_estimate": 0.002924
+      },
+      {
+        "case_id": "E05",
+        "mcp_calls": 2,
+        "mcp_total_seconds": 0.201143,
+        "non_mcp_wall_seconds_estimate": 5.345619
+      },
+      {
+        "case_id": "E06",
+        "mcp_calls": 2,
+        "mcp_total_seconds": 0.678057,
+        "non_mcp_wall_seconds_estimate": 0.001284
+      },
+      {
+        "case_id": "E07",
+        "mcp_calls": 3,
+        "mcp_total_seconds": 0.094038,
+        "non_mcp_wall_seconds_estimate": 0.000512
+      },
+      {
+        "case_id": "E08",
+        "mcp_calls": 3,
+        "mcp_total_seconds": 0.0781,
+        "non_mcp_wall_seconds_estimate": 7.268502
+      },
+      {
+        "case_id": "E09",
+        "mcp_calls": 2,
+        "mcp_total_seconds": 0.086727,
+        "non_mcp_wall_seconds_estimate": 5.257889
+      },
+      {
+        "case_id": "E10",
+        "mcp_calls": 2,
+        "mcp_total_seconds": 0.009659,
+        "non_mcp_wall_seconds_estimate": 7.240297
+      },
+      {
+        "case_id": "E11",
+        "mcp_calls": 1,
+        "mcp_total_seconds": 0.005051,
+        "non_mcp_wall_seconds_estimate": 0.00043
+      },
+      {
+        "case_id": "E12",
+        "mcp_calls": 2,
+        "mcp_total_seconds": 0.1009,
+        "non_mcp_wall_seconds_estimate": 6.114873
+      },
+      {
+        "case_id": "E13",
+        "mcp_calls": 2,
+        "mcp_total_seconds": 0.198216,
+        "non_mcp_wall_seconds_estimate": 0.000757
+      },
+      {
+        "case_id": "E14",
+        "mcp_calls": 2,
+        "mcp_total_seconds": 0.099653,
+        "non_mcp_wall_seconds_estimate": 0.000702
+      },
+      {
+        "case_id": "E15",
+        "mcp_calls": 2,
+        "mcp_total_seconds": 0.086704,
+        "non_mcp_wall_seconds_estimate": 0.000665
+      }
+    ],
+    "measurement_notes": [
+      "MCP timings include client/server transport, server execution and any database work.",
+      "Non-MCP wall time is a residual estimate, not isolated LLM latency; assumes sequential calls.",
+      "Response bytes are serialized MCP payload size, not network bytes or tokens.",
+      "Business-level unavailable statuses may be successful MCP returns.",
+      "Historical reports without profiling cannot provide tool timings or cache usage.",
+      "Cost covers completed cases only and uses configured price estimates."
+    ]
+  }
+}

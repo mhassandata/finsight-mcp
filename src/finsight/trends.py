@@ -5,13 +5,16 @@ from calendar import monthrange
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
+from psycopg import IsolationLevel
+
+from finsight.database import get_connection
 from finsight.metrics import METRIC_REGISTRY
 
 from finsight.historical import (
     TRANSACTION_START,
     TRANSACTION_END,
-    get_period_financial_summary,
-    get_historical_portfolio,
+    _read_period_financial_summary,
+    _read_historical_portfolio,
 )
 
 
@@ -261,108 +264,116 @@ def get_monthly_trends(
     previous_metrics = None
     current_month = start
 
-    while current_month <= end:
+    # All months share one consistent, read-only database snapshot.
+    # Both flow and exact month-end portfolio checks are retained,
+    # even when the requested metrics are flow-only or stock-only.
+    # The monthly tool accepts scalar metrics only: no DPD buckets needed.
+    with get_connection() as conn:
+        conn.isolation_level = IsolationLevel.REPEATABLE_READ
+        conn.read_only = True
 
-        month_start = current_month
-        month_end = get_month_end(current_month)
+        with conn.cursor() as cursor:
+            while current_month <= end:
 
-        # Monthly financial flows
+                month_start = current_month
+                month_end = get_month_end(current_month)
 
-        flows = get_period_financial_summary(
-            month_start.isoformat(),
-            month_end.isoformat(),
-        )
+                # Monthly financial flows
 
-        if flows["status"] != "success":
-
-            return {
-                "status": "data_unavailable",
-                "report_month": (
-                    current_month.strftime("%Y-%m")
-                ),
-                "details": flows,
-            }
-
-        # Month-end portfolio and risk position
-
-        portfolio = get_historical_portfolio(
-            month_end.isoformat()
-        )
-
-        if portfolio["status"] != "success":
-
-            return {
-                "status": "data_unavailable",
-                "report_month": (
-                    current_month.strftime("%Y-%m")
-                ),
-                "details": portfolio,
-            }
-
-        # Retrieve canonical metric values
-
-        current_metrics = {}
-
-        for metric_id in selected_metrics:
-
-            source = (
-                flows
-                if metric_id in FLOW_METRICS
-                else portfolio
-            )
-
-            if metric_id not in source:
-
-                return {
-                    "status": "contract_error",
-                    "metric_id": metric_id,
-                    "message": (
-                        "Registered metric is missing "
-                        "from the analytics response."
-                    ),
-                }
-
-            current_metrics[metric_id] = source[metric_id]
-
-        # Calculate changes against previous month
-
-        comparisons = {}
-
-        if previous_metrics is not None:
-
-            for metric_id in selected_metrics:
-
-                unit = METRIC_REGISTRY[metric_id].unit
-
-                comparisons[metric_id] = calculate_change(
-                    current=current_metrics[metric_id],
-                    previous=previous_metrics[metric_id],
-                    unit=unit,
+                flows = _read_period_financial_summary(
+                    cursor, month_start, month_end,
                 )
 
-        # Store monthly financial results
+                if flows["status"] != "success":
 
-        monthly_results.append({
-            "report_month": (
-                current_month.strftime("%Y-%m")
-            ),
-            "start_date": month_start.isoformat(),
-            "end_date": month_end.isoformat(),
-            "report_date": month_end.isoformat(),
-            "metrics": current_metrics,
-            "mom_comparison": (
-                comparisons
-                if previous_metrics is not None
-                else None
-            ),
-        })
+                    return {
+                        "status": "data_unavailable",
+                        "report_month": (
+                            current_month.strftime("%Y-%m")
+                        ),
+                        "details": flows,
+                    }
 
-        previous_metrics = current_metrics
+                # Month-end portfolio and risk position
 
-        if current_month == end:
-            break
+                portfolio = _read_historical_portfolio(
+                    cursor, month_end, include_dpd=False,
+                )
 
-        current_month = next_month(current_month)
+                if portfolio["status"] != "success":
+
+                    return {
+                        "status": "data_unavailable",
+                        "report_month": (
+                            current_month.strftime("%Y-%m")
+                        ),
+                        "details": portfolio,
+                    }
+
+                # Retrieve canonical metric values
+
+                current_metrics = {}
+
+                for metric_id in selected_metrics:
+
+                    source = (
+                        flows
+                        if metric_id in FLOW_METRICS
+                        else portfolio
+                    )
+
+                    if metric_id not in source:
+
+                        return {
+                            "status": "contract_error",
+                            "metric_id": metric_id,
+                            "message": (
+                                "Registered metric is missing "
+                                "from the analytics response."
+                            ),
+                        }
+
+                    current_metrics[metric_id] = source[metric_id]
+
+                # Calculate changes against previous month
+
+                comparisons = {}
+
+                if previous_metrics is not None:
+
+                    for metric_id in selected_metrics:
+
+                        unit = METRIC_REGISTRY[metric_id].unit
+
+                        comparisons[metric_id] = calculate_change(
+                            current=current_metrics[metric_id],
+                            previous=previous_metrics[metric_id],
+                            unit=unit,
+                        )
+
+                # Store monthly financial results
+
+                monthly_results.append({
+                    "report_month": (
+                        current_month.strftime("%Y-%m")
+                    ),
+                    "start_date": month_start.isoformat(),
+                    "end_date": month_end.isoformat(),
+                    "report_date": month_end.isoformat(),
+                    "metrics": current_metrics,
+                    "mom_comparison": (
+                        comparisons
+                        if previous_metrics is not None
+                        else None
+                    ),
+                })
+
+                previous_metrics = current_metrics
+
+                if current_month == end:
+                    break
+
+                current_month = next_month(current_month)
 
     # Return structured financial trends
 

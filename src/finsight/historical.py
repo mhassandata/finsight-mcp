@@ -193,16 +193,27 @@ def get_period_financial_summary(
             ),
         }
 
-    # Execute parameterized financial query
     with get_connection() as conn:
         with conn.cursor() as cursor:
+            return _read_period_financial_summary(cursor, start, end)
 
-            cursor.execute(
-                PERIOD_FINANCIAL_QUERY,
-                (start, end, start, end),
-            )
 
-            result = cursor.fetchone()
+def _read_period_financial_summary(
+    cursor,
+    start: date,
+    end: date,
+) -> dict:
+    """Read a validated date range with a caller-owned cursor.
+
+    Callers must validate transaction coverage before calling this helper.
+    The cursor and transaction remain owned by the caller.
+    """
+
+    cursor.execute(
+        PERIOD_FINANCIAL_QUERY,
+        (start, end, start, end),
+    )
+    result = cursor.fetchone()
 
     return {
         "status": "success",
@@ -420,7 +431,6 @@ def get_historical_portfolio(
     """
 
     from psycopg import IsolationLevel
-    from finsight.risk import DPD_QUERY
 
     # Validate reporting date
     try:
@@ -440,38 +450,47 @@ def get_historical_portfolio(
         conn.read_only = True
 
         with conn.cursor() as cursor:
-
-            cursor.execute(
-                HISTORICAL_PORTFOLIO_QUERY,
-                (requested_date,),
+            return _read_historical_portfolio(
+                cursor,
+                requested_date,
+                include_dpd=True,
             )
 
-            result = cursor.fetchone()
 
-            # Do not substitute another reporting date
-            if (
-                result is None
-                or result["portfolio_total_loans"] == 0
-            ):
+def _read_historical_portfolio(
+    cursor,
+    requested_date: date,
+    *,
+    include_dpd: bool = True,
+) -> dict:
+    """Read an exact snapshot with a caller-owned cursor.
 
-                return {
-                    "status": "data_unavailable",
-                    "report_date": requested_date.isoformat(),
-                    "message": (
-                        "No portfolio snapshot is available "
-                        "for the requested date."
-                    ),
-                }
+    The caller must establish a read-only repeatable-read transaction.
+    Scalar-only consumers can skip the separate DPD distribution query.
+    The public historical API always includes the full distribution.
+    """
 
-            # Retrieve DPD bucket distribution
-            cursor.execute(
-                DPD_QUERY,
-                (requested_date,),
-            )
+    cursor.execute(
+        HISTORICAL_PORTFOLIO_QUERY,
+        (requested_date,),
+    )
+    result = cursor.fetchone()
 
-            buckets = cursor.fetchall()
+    # Do not substitute another reporting date.
+    if result is None or result["portfolio_total_loans"] == 0:
+        return {
+            "status": "data_unavailable",
+            "report_date": requested_date.isoformat(),
+            "message": (
+                "No portfolio snapshot is available "
+                "for the requested date."
+            ),
+        }
 
-    # Remove internal calculation fields
+    # Avoid mutating the cursor's returned row.
+    result = dict(result)
+
+    # Remove internal calculation fields.
     for key in (
         "par30_principal",
         "par60_principal",
@@ -479,21 +498,28 @@ def get_historical_portfolio(
     ):
         result.pop(key, None)
 
-    return {
+    response = {
         "status": "success",
         "data_source": "synthetic",
         "currency": "PKR",
         "calculation_scope": "as_of_date",
         "recovery_rate_scope": "cumulative_as_of_date",
         "report_date": requested_date.isoformat(),
-
         **serialize_row(result),
-
-        "dpd_distribution": [
-            serialize_row(bucket)
-            for bucket in buckets
-        ],
     }
+
+    if include_dpd:
+        from finsight.risk import DPD_QUERY
+
+        cursor.execute(DPD_QUERY, (requested_date,))
+        response["dpd_distribution"] = [
+            serialize_row(bucket)
+            for bucket in cursor.fetchall()
+        ]
+
+    return response
+
+
 # ==========================================
 # LOCAL TESTING
 # ==========================================
