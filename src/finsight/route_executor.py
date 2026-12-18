@@ -1,6 +1,6 @@
 """Execute conservative route plans against MCP, without making LLM requests.
 
-Only plans created by route_question() are executed. The existing agent can
+Only plans created by the conservative local planners are executed. The existing agent can
 handle pre-execution fallback; after an MCP error, never silently substitute
 a newer date or fabricate a result.
 """
@@ -18,6 +18,7 @@ from typing import Any, Awaitable, Callable
 
 from finsight.metrics import METRIC_REGISTRY, REGISTRY_VERSION
 from finsight.conversation_context import capture_validated_route
+from finsight.context_router import plan_context_route
 from finsight.router import route_question
 from finsight.temporal import resolve_reporting_period
 
@@ -286,15 +287,20 @@ def _analytics_answer(plan, name, arguments, payload):
 
 async def execute_question(
     question: str, call_tool: ToolCaller, *, has_context: bool = False,
+    conversation_context=None,
 ) -> dict:
     """Execute a locally planned, single-metric route; no LLM is invoked."""
     start = perf_counter()
-    plan = route_question(question, has_context=has_context)
+    plan = None
+    if has_context and conversation_context is not None:
+        plan = plan_context_route(question, conversation_context)
+    if plan is None:
+        plan = route_question(question, has_context=has_context)
     calls, profile, results = [], [], []
     result = {"route": plan, "tool_calls": calls, "mcp_profile": profile}
 
     def finish(status, answer):
-        # Shadow metadata is extracted only after existing MCP validation.
+        # Context metadata is extracted only after existing MCP validation.
         if status in {"answered", "unavailable", "clarification"}:
             evidence = capture_validated_route(plan, calls, results, status)
             if evidence is not None:

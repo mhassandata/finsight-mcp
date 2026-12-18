@@ -171,7 +171,7 @@ Available commands:
   /help    Show available commands
   /tools   Display available MCP tools
   /usage   Display session token usage and cost
-  /context Show sanitized structured conversation context (shadow only)
+  /context Show sanitized structured conversation context
   /reset   Clear conversation memory
   /exit    Exit FinSight AI
 
@@ -405,6 +405,7 @@ async def main(mode="hybrid", payload_mode="compact"):
                 try:
                     observed = await execute_turn(
                         messages, server.call_tool, run_llm, tracker, mode=mode,
+                        conversation_context=conversation_context,
                     )
 
                 except Exception as error:
@@ -464,7 +465,9 @@ async def main(mode="hybrid", payload_mode="compact"):
                 print(f"Session cost : ${tracker.total_cost:.6f}")
                 print(f"Response time: {elapsed:.2f}s")
                 print(f"Memory turns : {len(history)}")
-                print(f"Context state: {context_snapshot['state']} (shadow)")
+                print(f"Context state: {context_snapshot['state']}")
+                if observed.get("context_route"):
+                    print(f"Context route: {observed['context_route']} (turn {observed['context_parent_turn']})")
                 payload_summary = summarize_payload(payload_records)
                 print(
                     f"LLM tool text : {payload_summary['original_text_bytes']:,} -> "

@@ -28,7 +28,7 @@ def extract_tool_calls(result):
 
 
 async def execute_turn(messages, call_tool, run_llm, tracker, *,
-                       mode="hybrid", profiler=None):
+                       mode="hybrid", profiler=None, conversation_context=None):
     """Return actual answer, execution path, tool calls and usage for one turn.
 
     Only unhandled, pre-execution routes may fall back. A deterministic MCP
@@ -51,6 +51,7 @@ async def execute_turn(messages, call_tool, run_llm, tracker, *,
     if mode == "hybrid":
         route = await execute_question(
             messages[-1]["content"], call_tool, has_context=len(messages) > 1,
+            conversation_context=conversation_context,
         )
         if route["status"] != "fallback":
             # All usage fields are known zero: no call to run_llm occurred.
@@ -67,6 +68,9 @@ async def execute_turn(messages, call_tool, run_llm, tracker, *,
                 "route_metric_id": route["route"].get("metric_id"),
                 "route_status": route["route"]["status"],
             })
+            if "context_route" in route["route"]:
+                observed["context_route"] = route["route"]["context_route"]
+                observed["context_parent_turn"] = route["route"]["context_parent_turn"]
             if "context_evidence" in route:
                 observed["context_evidence"] = route["context_evidence"]
             if profiler is not None:

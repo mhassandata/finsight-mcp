@@ -1,12 +1,13 @@
-"""Verify the five replacement sources match the expected pre-patch versions."""
+"""Verify five replacement sources and the unchanged router dependency."""
 from pathlib import Path
 import hashlib
 
-EXPECTED = {'src/finsight/agent.py': '44837de0c6febccc27221034e1ecd82e74d3a792a0ca1e51f9def7318de8b1b1',
- 'src/finsight/evaluation_runner.py': 'c8c0dada24fa5cdd36cfa21a7589ce6d0a37bf9dd10329ebf2e2996c6aa0e023',
- 'src/finsight/hybrid.py': 'a811abb5fbe2be00d7c2f6aa6ee35d19dd0f81b4d0723155eaa726f933dc4d53',
- 'src/finsight/route_executor.py': '9466a52869281169d8bc2ed63c3d784fbf21687ece3e72fbdc3579c2e475d6b7',
- 'src/finsight/router.py': 'd70d98fa49af2f6790bcff7beb6ed6309ad05bdf90750003f611283d26e21b02'}
+EXPECTED = {'src/finsight/agent.py': '68717096355af0d752f177ce8e1f4bec7072f8d68673671e2058ae79d27e6693',
+ 'src/finsight/conversation_context.py': '0a5308d10e547e00b49df4c9e7cbfc55acfc41cec596b9fd0fb5a6dcedb44323',
+ 'src/finsight/evaluation_runner.py': '7877a936d45ba97d6c33e278597e600ce979352e61eb8942395ab24ba9ccfe7c',
+ 'src/finsight/hybrid.py': '729738e08581da76f7ea4ca4eec060912f996a2fb44392fa02aefae496fb6be7',
+ 'src/finsight/route_executor.py': 'c57c1e51ec9799c35de6dabbcd1973e4e1ab559f2316bc2d5f020cc52942baa2',
+ 'src/finsight/router.py': 'aee26ebad785ccdc8b37c9f6d4e9fb1383d975d8cbfa6c8263fd86e8bd227302'}
 
 
 def normalized_hash(path):
@@ -20,7 +21,7 @@ def main():
         match = path.is_file() and normalized_hash(path) == expected
         print(f"{'MATCH' if match else 'MISMATCH'}: {filename}")
         good &= match
-    for filename in ("src/finsight/conversation_context.py", "tests/test_conversation_context.py"):
+    for filename in ("src/finsight/context_router.py", "tests/test_context_router.py"):
         if Path(filename).exists():
             print(f"ALREADY EXISTS: {filename}")
             good = False

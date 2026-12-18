@@ -1,7 +1,7 @@
-"""Session-local, shadow-only context based on validated deterministic MCP evidence.
+"""Session-local, validated context based on validated deterministic MCP evidence.
 
 No amounts, financial answers, prompts, credentials, database rows, or raw
-tool responses are stored. No context is used to route requests in Phase 9.5.1.
+tool responses are stored. Only validated evidence can be used by the conservative follow-up planner.
 """
 from collections import Counter
 from copy import deepcopy
@@ -252,7 +252,7 @@ def capture_validated_route(plan, calls, results, status):
 class ConversationContext:
     """One in-memory context per CLI session or evaluation conversation ID.
 
-    Shadow tracking deliberately invalidates prior trusted context after LLM-only,
+    Context tracking deliberately invalidates prior trusted context after LLM-only,
     fallback or error turns. It does not attempt to infer intent from free text.
     """
     def __init__(self):
@@ -273,6 +273,20 @@ class ConversationContext:
             "source": self._source,
             "evidence": deepcopy(self._evidence),
         }
+
+    def routing_evidence(self):
+        """Only the immediate validated result can supply routing evidence."""
+        if self._turn < 1 or self._state not in {"verified", "unavailable"}:
+            return None
+        if self._source != "validated_deterministic_mcp":
+            return None
+        try:
+            evidence = _clean_evidence(self._evidence)
+            if STATE_BY_STATUS[evidence["execution_status"]] != self._state:
+                return None
+            return self._turn, evidence
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+            return None
 
     def mark_error(self):
         self._turn += 1
@@ -306,16 +320,17 @@ class ConversationContext:
         return self.snapshot()
 
 
-def summarize_context(rows):
+def summarize_context(rows, *, context_routing=False):
     states = Counter(row["conversation_context"]["state"] for row in rows
                      if isinstance(row.get("conversation_context"), dict))
     return {"observed_turns": sum(states.values()), "states": dict(sorted(states.items())),
-            "mode": "shadow_only", "schema_version": CONTEXT_SCHEMA_VERSION}
+            "mode": "context_aware" if context_routing else "shadow_only",
+            "schema_version": CONTEXT_SCHEMA_VERSION}
 
 
 def demo():
     print(json.dumps(ConversationContext().snapshot(), indent=2))
-    print("Shadow context is populated by validated deterministic MCP execution; no API or DB calls made.")
+    print("Structured context is populated by validated deterministic MCP execution; no API or DB calls made.")
 
 
 if __name__ == "__main__":

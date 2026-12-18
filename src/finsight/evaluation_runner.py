@@ -5,7 +5,7 @@ import hashlib
 import json
 import os
 import sys
-from collections import deque
+from collections import Counter, deque
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -65,7 +65,7 @@ def summarize(rows):
     }
 
 
-async def run_cases(cases, execute, budget_exceeded, memory_turns=6, progress=None):
+async def run_cases(cases, execute, budget_exceeded, memory_turns=6, progress=None, *, pass_context=False):
     """Execute cases with real previous answers; isolate conversation groups.
 
     execute(messages) returns answer, tool_calls and usage metadata. Abort on
@@ -94,7 +94,10 @@ async def run_cases(cases, execute, budget_exceeded, memory_turns=6, progress=No
                                  {"role": "assistant", "content": answer}])
             messages.append({"role": "user", "content": case["question"]})
             try:
-                observed = await execute(messages)
+                if pass_context:
+                    observed = await execute(messages, conversation_context=context)
+                else:
+                    observed = await execute(messages)
                 if observed.get("execution_status") == "error":
                     observed = {**observed, "conversation_context": context.observe(observed)}
                     row = {**base, **observed, "status": "error",
@@ -170,7 +173,7 @@ async def run_live(args):
                       model_settings=ModelSettings(store=False, parallel_tool_calls=False, max_tokens=max_tokens),
                       mcp_servers=[server])
 
-        async def execute(messages):
+        async def execute(messages, *, conversation_context=None):
             payload_records = []
 
             async def run_llm(context):
@@ -179,13 +182,13 @@ async def run_live(args):
 
             observed = await execute_turn(
                 messages, server.call_tool, run_llm, tracker,
-                mode=mode, profiler=profiler,
+                mode=mode, profiler=profiler, conversation_context=conversation_context,
             )
             observed["llm_payload_profile"] = payload_records
             return observed
 
         rows = await run_cases(cases, execute, lambda: tracker.budget_exceeded,
-                               memory_turns=memory_turns, progress=show_progress)
+                               memory_turns=memory_turns, progress=show_progress, pass_context=True)
 
     report = {"model": model, "execution_mode": mode, "payload_mode": payload_mode,
               "started_at_utc": started.isoformat(),
@@ -197,7 +200,12 @@ async def run_live(args):
     report["context_code_sha256"] = hashlib.sha256(
         (PROJECT_ROOT / "src" / "finsight" / "conversation_context.py").read_bytes()
     ).hexdigest()
-    report["summary"]["conversation_context"] = summarize_context(rows)
+    report["summary"]["conversation_context"] = summarize_context(
+        rows, context_routing=(mode == "hybrid")
+    )
+    report["summary"]["context_routes"] = dict(sorted(Counter(
+        row["context_route"] for row in rows if row.get("context_route")
+    ).items()))
     report["payload_code_sha256"] = hashlib.sha256(
         (PROJECT_ROOT / "src" / "finsight" / "payload.py").read_bytes()
     ).hexdigest()
@@ -207,7 +215,7 @@ async def run_live(args):
     if mode == "hybrid":
         report["routing_code_sha256"] = {
             name: hashlib.sha256((PROJECT_ROOT / "src" / "finsight" / name).read_bytes()).hexdigest()
-            for name in ("router.py", "route_executor.py", "hybrid.py")
+            for name in ("router.py", "route_executor.py", "hybrid.py", "context_router.py")
         }
     if profiler is not None:
         report["profiling"] = profile_report(report)
