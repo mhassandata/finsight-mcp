@@ -67,6 +67,8 @@ async def execute_turn(messages, call_tool, run_llm, tracker, *,
                 "route_metric_id": route["route"].get("metric_id"),
                 "route_status": route["route"]["status"],
             })
+            if "context_evidence" in route:
+                observed["context_evidence"] = route["context_evidence"]
             if profiler is not None:
                 # Same SDK wrapper and byte measurement as the LLM baseline.
                 observed["mcp_profile"] = profiler.snapshot()

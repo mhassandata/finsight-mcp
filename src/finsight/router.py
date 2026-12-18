@@ -89,6 +89,7 @@ def plan_route(term: str, scope: str, **parameters) -> dict:
             "status": "clarification",
             "reason": semantic["clarification_question"],
             "candidates": semantic["candidates"],
+            "context_intent": {"scope": scope, "parameters": dict(parameters)},
             "registry_version": REGISTRY_VERSION,
             "steps": [semantic_step],
         }
@@ -181,6 +182,7 @@ def plan_route(term: str, scope: str, **parameters) -> dict:
         "metric_id": metric.metric_id,
         "unit": metric.unit,
         "scope": scope,
+        "context_intent": {"scope": scope, "parameters": dict(parameters)},
         "result_key": result_key,
         "comparison_rule": metric.temporal.comparison_rule,
         "steps": steps,

@@ -17,6 +17,7 @@ from time import perf_counter
 from typing import Any, Awaitable, Callable
 
 from finsight.metrics import METRIC_REGISTRY, REGISTRY_VERSION
+from finsight.conversation_context import capture_validated_route
 from finsight.router import route_question
 from finsight.temporal import resolve_reporting_period
 
@@ -293,6 +294,11 @@ async def execute_question(
     result = {"route": plan, "tool_calls": calls, "mcp_profile": profile}
 
     def finish(status, answer):
+        # Shadow metadata is extracted only after existing MCP validation.
+        if status in {"answered", "unavailable", "clarification"}:
+            evidence = capture_validated_route(plan, calls, results, status)
+            if evidence is not None:
+                result["context_evidence"] = evidence
         return {**result, "status": status, "answer": answer,
                 "latency_seconds": round(perf_counter() - start, 6),
                 "api_requests": 0, "input_tokens": 0, "output_tokens": 0,

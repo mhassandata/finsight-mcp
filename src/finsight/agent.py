@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import json
 import os
 import sys
 
@@ -19,6 +20,7 @@ from agents import (
 from agents.mcp import MCPServerStdio
 
 from finsight.usage import UsageTracker
+from finsight.conversation_context import ConversationContext
 from finsight.hybrid import MODES, execute_turn
 from finsight.payload import (
     PAYLOAD_MODES, llm_payload_scope, payload_server_class, summarize_payload,
@@ -169,6 +171,7 @@ Available commands:
   /help    Show available commands
   /tools   Display available MCP tools
   /usage   Display session token usage and cost
+  /context Show sanitized structured conversation context (shadow only)
   /reset   Clear conversation memory
   /exit    Exit FinSight AI
 
@@ -245,6 +248,7 @@ async def main(mode="hybrid", payload_mode="compact"):
 
     # Store complete user-assistant pairs in local memory
     history = deque(maxlen=memory_turns)
+    conversation_context = ConversationContext()
 
     print("\n" + "=" * 55)
     print("FINSIGHT AI - FINANCIAL INTELLIGENCE ASSISTANT")
@@ -336,10 +340,15 @@ async def main(mode="hybrid", payload_mode="compact"):
                     tracker.summary()
                     continue
 
+                if command == "/context":
+                    print(json.dumps(conversation_context.snapshot(), indent=2))
+                    continue
+
                 # Clear memory
                 if command == "/reset":
 
                     history.clear()
+                    conversation_context.reset()
 
                     print("\nConversation memory cleared.")
                     print("Session usage remains unchanged.")
@@ -400,6 +409,7 @@ async def main(mode="hybrid", payload_mode="compact"):
 
                 except Exception as error:
 
+                    conversation_context.mark_error()
                     print(
                         "\nRequest failed:",
                         type(error).__name__,
@@ -412,6 +422,7 @@ async def main(mode="hybrid", payload_mode="compact"):
 
                     break
 
+                context_snapshot = conversation_context.observe(observed)
                 elapsed = observed["latency_seconds"]
                 answer = observed["answer"]
                 # Successful answers, clarifications and unavailable-data responses
@@ -453,6 +464,7 @@ async def main(mode="hybrid", payload_mode="compact"):
                 print(f"Session cost : ${tracker.total_cost:.6f}")
                 print(f"Response time: {elapsed:.2f}s")
                 print(f"Memory turns : {len(history)}")
+                print(f"Context state: {context_snapshot['state']} (shadow)")
                 payload_summary = summarize_payload(payload_records)
                 print(
                     f"LLM tool text : {payload_summary['original_text_bytes']:,} -> "

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from finsight.evaluation import DEFAULT_CASES, evaluate_case, load_cases
 from finsight.hybrid import MODES, execute_turn, extract_tool_calls
+from finsight.conversation_context import ConversationContext, summarize_context
 from finsight.payload import (
     PAYLOAD_MODES, llm_payload_scope, payload_server_class, summarize_payload,
 )
@@ -73,6 +74,7 @@ async def run_cases(cases, execute, budget_exceeded, memory_turns=6, progress=No
     if memory_turns < 1:
         raise ValueError("memory_turns must be positive")
     histories = {}
+    contexts = {}
     rows = []
     stop_reason = None
     for case in cases:
@@ -85,6 +87,7 @@ async def run_cases(cases, execute, budget_exceeded, memory_turns=6, progress=No
             row = {**base, "status": "skipped", "reason": stop_reason}
         else:
             history = histories.setdefault(case["conversation_id"], deque(maxlen=memory_turns))
+            context = contexts.setdefault(case["conversation_id"], ConversationContext())
             messages = []
             for question, answer in history:
                 messages.extend([{"role": "user", "content": question},
@@ -93,17 +96,20 @@ async def run_cases(cases, execute, budget_exceeded, memory_turns=6, progress=No
             try:
                 observed = await execute(messages)
                 if observed.get("execution_status") == "error":
+                    observed = {**observed, "conversation_context": context.observe(observed)}
                     row = {**base, **observed, "status": "error",
                            "error_type": "RouteExecutionError"}
                     stop_reason = "route_execution_error"
                 else:
                     answer = observed["answer"]
                     score = evaluate_case(case, answer, observed["tool_calls"])
+                    observed = {**observed, "conversation_context": context.observe(observed)}
                     history.append((case["question"], answer))
                     row = {**base, **observed, **score,
                            "status": "passed" if score["passed"] else "failed"}
             except Exception as error:
-                row = {**base, "status": "error", "error_type": type(error).__name__}
+                row = {**base, "status": "error", "error_type": type(error).__name__,
+                       "conversation_context": context.mark_error()}
                 stop_reason = "execution_error_possible_untracked_cost"
         rows.append(row)
         if progress:
@@ -188,6 +194,10 @@ async def run_live(args):
               "memory_turns": memory_turns, "max_output_tokens": max_tokens,
               "soft_budget_usd": str(budget), "estimated_session_cost_usd": str(tracker.total_cost),
               "summary": summarize(rows), "cases": rows}
+    report["context_code_sha256"] = hashlib.sha256(
+        (PROJECT_ROOT / "src" / "finsight" / "conversation_context.py").read_bytes()
+    ).hexdigest()
+    report["summary"]["conversation_context"] = summarize_context(rows)
     report["payload_code_sha256"] = hashlib.sha256(
         (PROJECT_ROOT / "src" / "finsight" / "payload.py").read_bytes()
     ).hexdigest()
