@@ -215,7 +215,8 @@ async def run_live(args):
     if mode == "hybrid":
         report["routing_code_sha256"] = {
             name: hashlib.sha256((PROJECT_ROOT / "src" / "finsight" / name).read_bytes()).hexdigest()
-            for name in ("router.py", "route_executor.py", "hybrid.py", "context_router.py")
+            for name in ("router.py", "route_executor.py", "hybrid.py", "context_router.py",
+                         "ambiguity_resolution.py")
         }
     if profiler is not None:
         report["profiling"] = profile_report(report)

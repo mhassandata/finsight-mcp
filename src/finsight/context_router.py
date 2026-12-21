@@ -1,14 +1,15 @@
 """Strict, local follow-up planning from the immediately preceding validated turn.
 
 The registry and existing MCP executor remain the authority. This module
-does not query data, reuse old values, interpret free-form history, or
-resolve a pending clarification (reserved for Phase 9.5.3).
+does not query data, reuse old values, or interpret free-form history.
+A pending clarification can be resolved only by an explicit candidate selection.
 """
 from calendar import monthrange
 from datetime import date
 import re
 
 from finsight.conversation_context import ConversationContext
+from finsight.ambiguity_resolution import plan_pending_clarification
 from finsight.metrics import METRIC_REGISTRY
 from finsight.router import plan_route, route_question
 from finsight.semantic import resolve_business_term
@@ -62,6 +63,9 @@ def plan_context_route(question, context):
         return None
     if not isinstance(question, str) or not question.strip() or len(question) > 400:
         return None
+    # Pending ambiguity is a separate path; never inherit guessed metrics.
+    if context.clarification_evidence() is not None:
+        return plan_pending_clarification(question, context)
     validated = context.routing_evidence()
     if validated is None:
         return None
@@ -78,6 +82,20 @@ def plan_context_route(question, context):
             if (direct["scope"] != "relative" or
                     "reference_date" in direct["context_intent"]["parameters"]):
                 return _annotate(direct, "explicit_followup", turn)
+            return None
+        if direct["status"] == "clarification":
+            # A fully specified new ambiguous question can start a new pending
+            # clarification in a verified conversation, without looking up
+            # financial values or inheriting an old date. All options must
+            # support the stated period; relative dates need explicit anchors.
+            request = direct["context_intent"]
+            scope, params = request["scope"], request["parameters"]
+            if scope == "relative" and "reference_date" not in params:
+                return None
+            if all(plan_route(c["metric_id"], scope, **params)["status"] == "planned"
+                   for c in direct["candidates"]):
+                return {**direct, "context_route": "explicit_clarification",
+                        "context_parent_turn": turn}
             return None
 
         # Explicit alternative after an unavailable result only. The user

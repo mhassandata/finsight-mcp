@@ -41,7 +41,8 @@ class FixtureMCP:
             return {"status":"success","period":args["period"],"reference_date":ref.isoformat(),
                     "start_date":p.start_date.isoformat(),"end_date":p.end_date.isoformat()}
         if name == "get_portfolio_summary":
-            return data(report_date="2026-11-30",gross_loan_portfolio="9061400.93")
+            return data(report_date="2026-11-30",gross_loan_portfolio="9061400.93",
+                        principal_recovery_rate="65.21",fee_recovery_rate="65.21")
         if name == "get_lending_summary":
             return data(report_date="2026-11-30",fee_collection="1698659.07")
         if name == "get_risk_summary":
@@ -52,10 +53,14 @@ class FixtureMCP:
                 return {"status":"data_unavailable","report_date":d}
             if d == "2026-10-31":
                 return data(status="success",calculation_scope="as_of_date",report_date=d,
-                            gross_loan_portfolio="8300321.74",par_30="7.97")
+                            gross_loan_portfolio="8300321.74",par_30="7.97",
+                            recovery_rate_scope="cumulative_as_of_date",
+                            principal_recovery_rate="57.48",fee_recovery_rate="57.47")
             if d == "2026-11-30":
                 return data(status="success",calculation_scope="as_of_date",report_date=d,
-                            gross_loan_portfolio="9061400.93",par_30="18.26",par_90="1.54")
+                            gross_loan_portfolio="9061400.93",par_30="18.26",par_90="1.54",
+                            recovery_rate_scope="cumulative_as_of_date",
+                            principal_recovery_rate="65.21",fee_recovery_rate="65.21")
             raise AssertionError("Unexpected fixture date")
         if name == "get_period_financial_summary":
             return data(status="success",calculation_scope="date_range",**args,
@@ -196,12 +201,13 @@ class TestContextRouter(unittest.IsolatedAsyncioTestCase):
             with self.subTest(q=q):
                 self.assertIsNone(plan_context_route(q,s.context))
 
-    async def test_pending_clarification_is_deferred(self):
+    async def test_unrecognized_clarification_is_deferred(self):
         s = Session()
         await s.ask("What is our recovery rate as of November 30, 2026?")
         self.assertEqual(s.context.snapshot()["state"],"clarification_pending")
-        r = await s.ask("Principal, please.")
+        r = await s.ask("Both, please.")
         self.assertEqual(r["execution_mode"],"llm_fallback")
+        self.assertEqual(s.context.snapshot()["state"],"unverified")
 
     async def test_ambiguous_unknown_and_compound_terms_fail_closed(self):
         s = Session()
@@ -256,7 +262,7 @@ class TestContextRouter(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(plan_context_route("And what about principal collection?",s.context))
         self.assertIsNone(plan_context_route("Compare it with the previous month.",s.context))
 
-    async def test_all_thirteen_direct_golden_cases_pass_unchanged_evaluator(self):
+    async def test_all_fourteen_direct_golden_cases_pass_unchanged_evaluator(self):
         mcp = FixtureMCP()
         usage = tracker()
         session = Session()
@@ -266,17 +272,17 @@ class TestContextRouter(unittest.IsolatedAsyncioTestCase):
         rows = await run_cases(load_cases(),execute,lambda:False,pass_context=True)
         direct = [r for r in rows if r["execution_mode"]=="deterministic"]
         residual = [r["case_id"] for r in rows if r["execution_mode"]=="llm_fallback"]
-        self.assertEqual(residual,["E10","E12"])
-        self.assertEqual(len(direct),13)
+        self.assertEqual(residual,["E10"])
+        self.assertEqual(len(direct),14)
         for row in direct:
             with self.subTest(case=row["case_id"]):
                 self.assertTrue(row["passed"], row.get("failed_checks"))
                 self.assertEqual(row["api_requests"],0)
         self.assertEqual(summarize_context(rows,context_routing=True)["states"],
-                         {"verified":10,"unavailable":2,"unverified":2,"clarification_pending":1})
+                         {"verified":11,"unavailable":2,"unverified":1,"clarification_pending":1})
         self.assertEqual([r["case_id"] for r in rows if r.get("context_route")],
-                         ["E03","E05","E08","E09"])
-        self.assertEqual(session.llm_calls,2)
+                         ["E03","E05","E08","E09","E12"])
+        self.assertEqual(session.llm_calls,1)
 
 if __name__ == "__main__":
     unittest.main()

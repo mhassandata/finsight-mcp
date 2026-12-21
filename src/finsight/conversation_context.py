@@ -288,6 +288,19 @@ class ConversationContext:
         except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
             return None
 
+    def clarification_evidence(self):
+        """Return only a live-validated immediate pending ambiguity, not an answer."""
+        if (self._turn < 1 or self._state != "clarification_pending" or
+                self._source != "validated_deterministic_mcp"):
+            return None
+        try:
+            evidence = _clean_evidence(self._evidence)
+            if evidence["execution_status"] != "clarification":
+                return None
+            return self._turn, evidence
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+            return None
+
     def mark_error(self):
         self._turn += 1
         self._state, self._source, self._evidence = "error", "execution_error", None
