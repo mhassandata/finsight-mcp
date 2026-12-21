@@ -1,4 +1,45 @@
+import sys
+from functools import wraps
+
+from finsight.identity import AUTH_FAILURE, AuthenticationError
+from finsight.security_session import (
+    authenticated_tool as _authenticated_tool,
+    initialize_server_from_environment,
+)
+from finsight.rbac import AuthorizationError, DENIED
+
+
+# Authenticate before importing MCP or financial modules (which load .env).
+# No protocol output is emitted for a denied startup.
+if __name__ == "__main__":
+    try:
+        initialize_server_from_environment()
+    except AuthenticationError:
+        print(AUTH_FAILURE, file=sys.stderr)
+        raise SystemExit(1)
+
+
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+
+
+# ==========================================
+# MCP AUTHORIZATION ERROR ADAPTER
+# ==========================================
+
+def authenticated_tool(function):
+    """Preserve security enforcement and expose safe MCP errors."""
+    guarded = _authenticated_tool(function)
+
+    @wraps(guarded)
+    def exposed(*args, **kwargs):
+        try:
+            return guarded(*args, **kwargs)
+        except (AuthenticationError, AuthorizationError):
+            raise ToolError(DENIED) from None
+
+    return exposed
+
 
 from finsight.status import status
 from finsight.lending import lending_summary
@@ -38,6 +79,7 @@ mcp = MCPServer("FinSight MCP")
 # ==========================================
 
 @mcp.tool()
+@authenticated_tool
 def get_server_status() -> dict:
     """
     Return live server health, database connectivity,
@@ -52,6 +94,7 @@ def get_server_status() -> dict:
 # ==========================================
 
 @mcp.tool()
+@authenticated_tool
 def get_lending_summary() -> dict:
     """
     Return financial lending KPIs as of the latest
@@ -67,6 +110,7 @@ def get_lending_summary() -> dict:
 
 
 @mcp.tool()
+@authenticated_tool
 def get_portfolio_summary() -> dict:
     """
     Return lending portfolio performance metrics.
@@ -82,6 +126,7 @@ def get_portfolio_summary() -> dict:
 
 
 @mcp.tool()
+@authenticated_tool
 def get_risk_summary() -> dict:
     """
     Return portfolio risk and delinquency metrics.
@@ -103,6 +148,7 @@ def get_risk_summary() -> dict:
 # ==========================================
 
 @mcp.tool()
+@authenticated_tool
 def list_business_metrics(
     category: str | None = None,
 ) -> dict:
@@ -126,6 +172,7 @@ def list_business_metrics(
 
 
 @mcp.tool()
+@authenticated_tool
 def get_metric_definition(metric_id: str) -> dict:
     """
     Retrieve the authoritative business definition
@@ -144,6 +191,7 @@ def get_metric_definition(metric_id: str) -> dict:
 
 
 @mcp.tool()
+@authenticated_tool
 def resolve_business_term(term: str) -> dict:
     """
     Resolve a financial business term to a
@@ -175,6 +223,7 @@ def resolve_business_term(term: str) -> dict:
 # ==========================================
 
 @mcp.tool()
+@authenticated_tool
 def get_data_coverage() -> dict:
     """
     Discover available historical financial data.
@@ -189,6 +238,7 @@ def get_data_coverage() -> dict:
 
 
 @mcp.tool()
+@authenticated_tool
 def resolve_reporting_period(
     period: str,
     reference_date: str | None = None,
@@ -279,6 +329,7 @@ def resolve_reporting_period(
 
 
 @mcp.tool()
+@authenticated_tool
 def get_period_financial_summary(
     start_date: str,
     end_date: str,
@@ -310,6 +361,7 @@ def get_period_financial_summary(
 
 
 @mcp.tool()
+@authenticated_tool
 def get_historical_portfolio(
     report_date: str,
 ) -> dict:
@@ -338,6 +390,7 @@ def get_historical_portfolio(
 
 
 @mcp.tool()
+@authenticated_tool
 def get_monthly_trends(
     start_month: str,
     end_month: str,

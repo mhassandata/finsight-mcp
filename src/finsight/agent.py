@@ -19,6 +19,9 @@ from agents import (
 
 from agents.mcp import MCPServerStdio
 
+from finsight.identity import AUTH_FAILURE, AuthenticationError
+from finsight.security_session import prompt_authenticated_session, authorized_server_class
+
 from finsight.usage import UsageTracker
 from finsight.conversation_context import ConversationContext
 from finsight.hybrid import MODES, execute_turn
@@ -172,6 +175,7 @@ Available commands:
   /tools   Display available MCP tools
   /usage   Display session token usage and cost
   /context Show sanitized structured conversation context
+  /whoami  Show authenticated principal (local only)
   /reset   Clear conversation memory
   /exit    Exit FinSight AI
 
@@ -211,6 +215,12 @@ def get_called_tools(result) -> list[str]:
 # ==========================================
 
 async def main(mode="hybrid", payload_mode="compact"):
+
+    session = prompt_authenticated_session()
+    principal = session.require_active()
+    print("Authentication successful.")
+    print(f"Authenticated user: {principal.username}")
+    print(f"Authorized role: {session.authorization().role}")
 
     if not os.getenv("OPENAI_API_KEY"):
         raise RuntimeError("OPENAI_API_KEY is missing.")
@@ -265,14 +275,10 @@ async def main(mode="hybrid", payload_mode="compact"):
     # MCP CLIENT CONNECTION
     # ==========================================
 
-    server_class = payload_server_class(MCPServerStdio)
+    server_class = authorized_server_class(payload_server_class(MCPServerStdio), session)
     async with server_class(
         name="FinSight MCP Server",
-        params={
-            "command": sys.executable,
-            "args": ["-m", "finsight.server"],
-            "cwd": str(PROJECT_ROOT),
-        },
+        params=session.stdio_params(PROJECT_ROOT),
         cache_tools_list=True,
         client_session_timeout_seconds=30,
     ) as server:
@@ -280,7 +286,7 @@ async def main(mode="hybrid", payload_mode="compact"):
         tools = await server.list_tools()
 
         print("\nMCP connection successful.")
-        print(f"Discovered tools: {len(tools)}")
+        print(f"Authorized tools: {len(tools)}")
 
         # ==========================================
         # INITIALIZE AI AGENT
@@ -315,6 +321,9 @@ async def main(mode="hybrid", payload_mode="compact"):
 
                 command = question.lower()
 
+                # Revalidate before revealing session context or making API calls.
+                session.require_active()
+
                 # Exit application
                 if command in ("/exit", "exit", "quit"):
                     print("\nClosing FinSight AI...")
@@ -342,6 +351,10 @@ async def main(mode="hybrid", payload_mode="compact"):
 
                 if command == "/context":
                     print(json.dumps(conversation_context.snapshot(), indent=2))
+                    continue
+
+                if command == "/whoami":
+                    print(json.dumps(session.public_metadata(), indent=2))
                     continue
 
                 # Clear memory
@@ -399,6 +412,7 @@ async def main(mode="hybrid", payload_mode="compact"):
                 payload_records = []
 
                 async def run_llm(context):
+                    session.require_active()
                     with llm_payload_scope(payload_mode, payload_records):
                         return await Runner.run(agent, context, max_turns=8)
 
@@ -407,7 +421,10 @@ async def main(mode="hybrid", payload_mode="compact"):
                         messages, server.call_tool, run_llm, tracker, mode=mode,
                         conversation_context=conversation_context,
                     )
+                    session.require_active()
 
+                except AuthenticationError:
+                    raise
                 except Exception as error:
 
                     conversation_context.mark_error()
@@ -479,6 +496,12 @@ async def main(mode="hybrid", payload_mode="compact"):
                 if tracker.budget_exceeded:
                     print("Session budget has been reached.")
 
+        except AuthenticationError:
+            history.clear()
+            conversation_context.reset()
+            print(AUTH_FAILURE + " Session closed.", file=sys.stderr)
+            return 1
+
         except (KeyboardInterrupt, EOFError):
 
             print("\nClosing FinSight AI...")
@@ -495,4 +518,8 @@ if __name__ == "__main__":
     parser.add_argument("--payload-mode", choices=PAYLOAD_MODES, default="compact",
                         help="Compact only LLM-bound MCP text, or retain original text")
     args = parser.parse_args()
-    asyncio.run(main(args.mode, args.payload_mode))
+    try:
+        raise SystemExit(asyncio.run(main(args.mode, args.payload_mode)) or 0)
+    except AuthenticationError:
+        print(AUTH_FAILURE, file=sys.stderr)
+        raise SystemExit(1)
