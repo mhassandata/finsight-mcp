@@ -45,6 +45,7 @@ from finsight.status import status
 from finsight.lending import lending_summary
 from finsight.portfolio import portfolio_summary
 from finsight.risk import risk_summary
+from finsight.database import current_entitlement
 
 from finsight.metrics import (
     list_business_metrics as discover_metrics,
@@ -86,7 +87,11 @@ def get_server_status() -> dict:
     read-only status, latest reporting date, and
     available MCP tools.
     """
-    return status()
+    result = status()
+    if current_entitlement().scoped:
+        from finsight.rbac import ROLE_TOOLS
+        result["available_tools"] = sorted(ROLE_TOOLS["risk_analyst"])
+    return result
 
 
 # ==========================================
@@ -140,7 +145,12 @@ def get_risk_summary() -> dict:
 
     Currency: PKR. Data source: synthetic.
     """
-    return risk_summary()
+    result = risk_summary()
+    entitlement = current_entitlement()
+    if entitlement.scoped:
+        result["data_scope"] = entitlement.metadata()
+        result.setdefault("data_source", "synthetic")
+    return result
 
 
 # ==========================================

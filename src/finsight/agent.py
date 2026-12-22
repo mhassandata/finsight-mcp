@@ -20,6 +20,7 @@ from agents import (
 from agents.mcp import MCPServerStdio
 
 from finsight.identity import AUTH_FAILURE, AuthenticationError
+from finsight.rbac import AuthorizationError
 from finsight.security_session import prompt_authenticated_session, authorized_server_class
 
 from finsight.usage import UsageTracker
@@ -221,6 +222,18 @@ async def main(mode="hybrid", payload_mode="compact"):
     print("Authentication successful.")
     print(f"Authenticated user: {principal.username}")
     print(f"Authorized role: {session.authorization().role}")
+
+    # Scoped analytics deliberately use a no-LLM, scope-validated pilot.
+    # Do not allow a generic LLM fallback to misstate a partial portfolio.
+    if session.authorization().role != "financial_analyst":
+        from finsight.scoped_agent import run_scoped_session
+        try:
+            return await run_scoped_session(session, PROJECT_ROOT)
+        except (AuthenticationError, AuthorizationError):
+            raise
+        except Exception as error:
+            print("Scoped session failed:", type(error).__name__, file=sys.stderr)
+            return 1
 
     if not os.getenv("OPENAI_API_KEY"):
         raise RuntimeError("OPENAI_API_KEY is missing.")
@@ -520,6 +533,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         raise SystemExit(asyncio.run(main(args.mode, args.payload_mode)) or 0)
-    except AuthenticationError:
-        print(AUTH_FAILURE, file=sys.stderr)
+    except (AuthenticationError, AuthorizationError):
+        print("Authentication or authorization failed.", file=sys.stderr)
         raise SystemExit(1)

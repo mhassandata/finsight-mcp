@@ -93,9 +93,12 @@ class AuthenticatedSession:
                      if name in os.environ}
         # The existing DB client loads local .env. Preserve explicitly provided
         # DB configuration if present, without forwarding OPENAI_API_KEY.
-        child_env.update({name: os.environ[name] for name in
-                          ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD")
-                          if name in os.environ})
+        names = ["DB_HOST", "DB_PORT", "DB_NAME"]
+        if self._assignment.role == "financial_analyst":
+            names.extend(("DB_USER", "DB_PASSWORD"))
+        elif self._assignment.role == "risk_analyst":
+            names.extend(("FINSIGHT_NANO_SUBJECT_ID", "DB_NANO_PASSWORD"))
+        child_env.update({name: os.environ[name] for name in names if name in os.environ})
         child_env[CREDENTIAL_ENV] = self._token
         return {
             "command": sys.executable,
@@ -134,6 +137,25 @@ def require_server_principal() -> AuthenticatedPrincipal:
     if _server_session is None:
         raise AuthenticationError(AUTH_FAILURE)
     return _server_session.require_active()
+
+
+def server_database_identity():
+    """Return server-owned identity for a protected DB call.
+
+    Standalone operator/test processes retain the existing full-reader mode.
+    An initialized MCP process must never use that fallback.
+    """
+    principal = _current.get()
+    if _server_session is None:
+        if principal is not None:
+            raise AuthorizationError(DENIED)
+        return None, None
+    if principal is None:
+        raise AuthorizationError(DENIED)
+    live = _server_session.require_active()
+    if _identity(principal) != _identity(live):
+        raise AuthorizationError(DENIED)
+    return live, _server_session.authorization().role
 
 
 def current_principal() -> AuthenticatedPrincipal:

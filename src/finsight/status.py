@@ -4,7 +4,7 @@ from time import perf_counter
 
 import psycopg
 
-from finsight.database import get_connection
+from finsight.database import get_connection, current_entitlement
 
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,10 @@ def status() -> dict:
         "get_monthly_trends",
         ],
     }
+
+    entitlement = current_entitlement()
+    if entitlement.scoped:
+        result["data_scope"] = entitlement.metadata()
 
     start = perf_counter()
 
@@ -79,7 +83,7 @@ def status() -> dict:
 
         if (
             result["read_only"]
-            and result["database_user"] == "finsight_reader"
+            and result["database_user"] == entitlement.database_role
             and result["database_name"] == "finsight_db"
             and result["latest_report_date"]
         ):
