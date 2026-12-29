@@ -4,12 +4,13 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-336791)
 ![MCP](https://img.shields.io/badge/Protocol-MCP-orange)
 ![OpenAI](https://img.shields.io/badge/LLM-OpenAI-black)
-![Tests](https://img.shields.io/badge/Tests-443%20Passed-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-677%20Passed-brightgreen)
 ![MCP Tools](https://img.shields.io/badge/MCP%20Tools-12-blue)
 ![Financial KPIs](https://img.shields.io/badge/Financial%20KPIs-27-purple)
 ![Evaluation](https://img.shields.io/badge/Evaluation-15%20Golden%20Cases-blue)
-![Security](https://img.shields.io/badge/Database-Read%20Only-green)
-![Status](https://img.shields.io/badge/Status-Phase%209%20Complete-blue)
+![Security](https://img.shields.io/badge/Security-Auth%20%7C%20RBAC%20%7C%20RLS-green)
+![Governance](https://img.shields.io/badge/Governance-Audit%20%26%20Monitoring-teal)
+![Status](https://img.shields.io/badge/Status-Phase%2010.4.4%20Complete-blue)
 
 ## Overview
 
@@ -21,6 +22,8 @@ Unlike conventional text-to-SQL approaches, FinSight MCP uses predefined analyti
 
 Phase 9 adds hybrid execution: recognized financial requests use deterministic routing and verified MCP results, while requests outside the supported grammar fall back to the LLM. Trusted structured conversation context supports follow-ups and clarification without relying on generated text as evidence.
 
+Phase 10 adds mandatory local MCP authentication, deny-by-default role-based access control (RBAC), PostgreSQL row-level security (RLS), scoped database identity binding, and two separate governance audit ledgers. A dedicated read-only audit reporter provides lifecycle monitoring and threshold-based security alerts without an LLM.
+
 The current implementation focuses on digital lending and financial portfolio analytics using a fully synthetic financial dataset. It is a working research and portfolio MVP, not a production-certified financial system.
 
 ## Project Highlights
@@ -29,7 +32,7 @@ The current implementation focuses on digital lending and financial portfolio an
 |---|---|
 | MCP Tools / Financial KPIs | 12 operational tools / 27 standardized metrics |
 | Financial Metric Registry | SSOT v1.1.0 |
-| Automated Regression | 443 tests and 185 subtests passed |
+| Automated Regression | 677 passed, 1 skipped, 307 subtests passed (Phase 10.4.4) |
 | Golden Evaluation Dataset | 15 cases across 10 conversation groups |
 | Final matched live benchmark | Both modes: 15/15 cases; all 10 acceptance checks passed |
 | Hybrid deterministic coverage | 14/15 cases (93.33%), zero LLM API usage on those cases |
@@ -41,8 +44,11 @@ The current implementation focuses on digital lending and financial portfolio an
 | Performance Optimization | Profiling, compact payloads, database query optimization; final benchmark passed |
 | Synthetic Database Records | 299,095 across 5 tables |
 | Historical Snapshot Records | 284,077 across 91 days |
-| Database Security | Dedicated read-only role |
-| Roadmap | Phases 1–9 complete; Phase 10 — Enterprise Security & Governance next |
+| Authentication & Authorization | Local expiring/revocable bearer credentials; server-side RBAC |
+| Database Security | Direct read-only full and Nano Loan logins; forced RLS on all five lending tables |
+| Audit & Governance | MCP lifecycle and administrative-policy auditing; append-only writer privileges |
+| Audit Reporting | Isolated read-only reporter, lifecycle checks and on-demand security alerts |
+| Roadmap | Phases 1–9 complete; Phase 10.4.4 validated; Phase 10.4.5 next |
 
 ## Project Objectives
 
@@ -60,13 +66,13 @@ The current implementation focuses on digital lending and financial portfolio an
 
 ![FinSight MCP End-to-End Technical Architecture](docs/images/finsight-architecture.png)
 
-*Original backend illustration. The following diagram describes the newer hybrid execution architecture.*
+*Original backend illustration retained for reference. The diagrams below describe the current hybrid execution and Phase 10 security boundaries.*
 
 ```text
 Business question
   |
   v
-FinSight AI — CLI, session budget, usage monitoring
+FinSight AI — authenticated CLI, role policy, session budget, usage monitoring
   |
   +--> Hybrid router (metric + period + trusted context)
   |      |
@@ -80,6 +86,9 @@ FinSight AI — CLI, session budget, usage monitoring
                                       v
                               MCP client (STDIO)
                                       |
+                    Authenticated MCP server / RBAC guard
+                    Audit lifecycle + bound data entitlement
+                                      |
                 +---------------------+---------------------+
                 |                     |                     |
              Metric SSOT         Lending / portfolio     Temporal analytics
@@ -87,9 +96,9 @@ FinSight AI — CLI, session budget, usage monitoring
                 |                     |                     |
                 +---------------------+---------------------+
                                       |
-                            Parameterized SQL, read-only role
+                      Parameterized SQL, direct scoped login
                                       |
-                              Synthetic PostgreSQL
+                      Synthetic PostgreSQL (forced RLS)
                                       |
                               Structured tool results
                                       |
@@ -97,6 +106,35 @@ FinSight AI — CLI, session budget, usage monitoring
 ```
 
 Compact payload adaptation applies to eligible MCP results sent to the LLM, not the financial definitions or direct deterministic execution. Structured context is session-scoped and accepts evidence only from validated deterministic MCP execution; fallback text is not trusted provenance.
+
+### Security & Governance Architecture (Phase 10)
+
+```mermaid
+flowchart TD
+    U[Local user] --> A[Hidden credential prompt]
+    A --> I[Identity and session verification]
+    I --> P[RBAC and data entitlement]
+    P --> H[Authorized agent route]
+    H --> M[Authenticated MCP server]
+    M --> G[Per-tool authorization and audit guard]
+    G --> Q[Approved analytical query]
+    Q --> D[("PostgreSQL lending: full or Nano read-only login + RLS")]
+    D --> V[Revalidate session and commit terminal audit event]
+    V --> R[Scoped result release]
+    G --> W[Dedicated audit writer]
+    V --> W
+    I --> W
+    O[Trusted local OS operator] --> C[Identity / RBAC administration CLI]
+    C --> S[(Local SQLite identity and policy stores)]
+    C --> W
+    W --> L[(governance.audit_events)]
+    W --> J[(governance.admin_audit_events)]
+    L --> T[Separate read-only audit reporter]
+    J --> T
+    T --> B[Lifecycle reports and rule-based alerts]
+```
+
+The full financial analyst can use hybrid or LLM-only execution. The current restricted Nano Loan pilot uses a deterministic current-risk interface only, with no LLM fallback. Audit writes precede protected execution and result release; when required audit persistence fails, the protected operation or result release is denied. The reporter cannot access lending tables or modify the audit ledgers.
 
 ### Evaluation Architecture
 
@@ -165,7 +203,7 @@ Timestamped JSON Reports --> Offline replay --> Matched benchmark report
 | `get_historical_portfolio` | Retrieve portfolio and risk positions for an exact reporting date. |
 | `get_monthly_trends` | Calculate monthly financial trends, growth rates, and comparative performance. |
 
-All 12 tools have been successfully discovered through the FinSight AI MCP client. Selected end-to-end workflows have also been exercised through automated live evaluation.
+All 12 tools remain registered. The authenticated full financial analyst can use all 12; restricted roles receive client-side allowlists and are independently checked by the server on invocation. Raw protocol discovery may still expose tool schemas. Audit reports and administrative commands are local operational interfaces, not additional MCP tools. Selected end-to-end workflows have been exercised through automated live evaluation.
 
 ## Financial Business Metric Registry — Single Source of Truth
 
@@ -299,7 +337,7 @@ FinSight AI uses the OpenAI Agents SDK with a local MCP STDIO connection. Hybrid
 | PostgreSQL | Financial data storage and query execution |
 | Evaluation Framework | Reference-based checks of answers, tool calls, and arguments |
 
-### Example Conversations
+### Example Conversations (full analyst scope)
 
 ```text
 User: Using December 12, 2026 as the reference date, what was our fee collection last month?
@@ -338,11 +376,14 @@ These are condensed examples from validated synthetic-data conversations, not li
 | Command | Function |
 |---|---|
 | `/help` | Display available commands |
-| `/tools` | Display discovered MCP tools |
+| `/tools` | Display available MCP tools for the authenticated role |
 | `/usage` | Display session token usage and estimated cost |
 | `/context` | Display sanitized structured conversation state |
+| `/whoami` | Display sanitized authenticated identity and role locally |
 | `/reset` | Clear conversational memory and context without resetting usage |
 | `/exit` | Exit FinSight AI |
+
+The commands above describe the full analyst interface. The restricted Nano Loan pilot provides `/risk`, `/whoami`, `/tools` and `/exit` instead.
 
 ## Database Architecture
 
@@ -357,7 +398,7 @@ These are condensed examples from validated synthetic-data conversations, not li
 | `fact_loan_snapshot` | Historical daily portfolio snapshots | 284,077 |
 | **Total** | | **299,095** |
 
-All records are synthetic. No real customer or proprietary financial data is used.
+All records are synthetic. No real customer or proprietary financial data is used. Counts refer to the full lending dataset; restricted database identities see a smaller row set. Governance events are stored separately and are not included in these five-table counts.
 
 ### Historical Data Coverage
 
@@ -372,7 +413,7 @@ Validated date-range transaction coverage: September 1–November 30, 2026. Some
 
 ## Validated Financial Results
 
-### Latest Financial Position — November 30, 2026
+### Latest Financial Position — November 30, 2026 (full synthetic scope)
 
 | Financial Metric | Value |
 |---|---:|
@@ -550,7 +591,7 @@ Test the evaluation engine and runner (offline, no API calls):
 python -m pytest tests/test_evaluation.py tests/test_evaluation_runner.py -v
 ```
 
-Run the full live benchmark (requires configured OpenAI API and PostgreSQL):
+Run the full live benchmark (requires configured OpenAI API, PostgreSQL, audit writer and a valid financial_analyst application credential entered at the hidden prompt):
 
 ```bash
 python -m finsight.evaluation_runner
@@ -566,6 +607,17 @@ The default evaluation budget is $0.05 in estimated USD. A live run makes billab
 
 ## Automated Testing & Financial Validation
 
+Latest reported Windows regression (December 29, 2026, Python 3.12.10, PostgreSQL 18.3):
+
+```text
+677 passed, 1 skipped, 307 subtests passed in 18.90s
+```
+
+The Phase 10.4.4 reporting tests separately passed: 38 tests and 21 subtests in 0.27 seconds. The remaining skip is the platform-specific POSIX file-permission check on Windows. The full suite includes database-dependent tests and is not entirely offline.
+
+Phase 10 extends the regression coverage with identity expiry/revocation, mandatory server authentication, RBAC and revision invalidation, RLS and direct login isolation, fail-closed audit guards, audited administrative mutations, read-only audit reporting and alert/lifecycle classification. Local integration checks and independent SQL readback supplement automated tests. The Phase 9 benchmark below remains the historical performance baseline; no new matched post-security benchmark is claimed.
+
+
 Final Phase 9.5.4 local regression (Windows, Python 3.12.10; existing synthetic PostgreSQL configuration) passed **443 tests and 185 subtests** in 9.11 seconds. The 15 new benchmark-validator tests and 10 associated subtests passed independently in 0.32 seconds.
 
 ```text
@@ -580,7 +632,7 @@ python -m pytest tests/test_phase9_benchmark.py -v
 python -m pytest -q
 ```
 
-The local test and live benchmark console results are dated December 21, 2026. Historical test counts are retained in their milestone descriptions, not used as current totals.
+The Phase 9 test and live benchmark console results are dated December 21, 2026. Historical test counts are retained in their milestone descriptions, not used as current totals.
 
 ## Phase 9 — Performance and Cost Optimization
 
@@ -663,18 +715,133 @@ Recognized deterministic paths need no LLM API requests. For example, the Phase 
 
 Token-based cost is an application estimate, not a billing guarantee. Latency varies by database, network, cache and model conditions.
 
-## Security by Design
+## Phase 10 — Enterprise Security & Governance
 
-- Dedicated `finsight_reader` PostgreSQL role with SELECT permissions on lending tables.
-- Separate application and administrative database privileges.
-- Default read-only application database transactions.
-- Environment-based credentials and API keys; `.env` excluded from version control.
-- Parameterized SQL and predefined analytical queries instead of unrestricted AI-generated SQL.
-- Aggregated financial outputs and synthetic data only.
-- Centralized financial definitions and explicit reporting policies.
-- Evaluation checks for selected unauthorized metric requests, stale values, and fabricated missing-data values.
+The current system is a **local, authenticated, synthetic-data security pilot**. It protects the MCP boundary and database access under its trusted-host assumptions; it is not a production-ready identity provider, multi-tenant platform, or independently certified control environment.
 
-Enterprise authentication, identity propagation, row-level security, governed metric access, comprehensive audit logging, and stronger runtime guardrails remain planned enhancements. Prompt instructions and evaluation tests do not constitute a complete security boundary.
+### 10.1 — Authentication & Trusted Session Identity
+
+- Locally generated high-entropy bearer credentials, SHA-256 token digests (not passwords), bounded TTL, revocation and subject disablement.
+- Private SQLite identity and authorization stores under `~/.finsight-mcp/`, outside the repository; trusted local OS operator controls enrollment.
+- Hidden credential input; bearer passed only to the local MCP subprocess environment, consumed at startup. No bearer in prompts, tool arguments, command-line arguments or reports.
+- Mandatory server authentication, invocation-local identity context, session revalidation before execution and result release; expired, revoked or changed sessions fail closed.
+
+### 10.2 — RBAC and Tool Governance
+
+One explicit role assignment per subject. Role changes generate a new policy revision and invalidate active sessions. Client filtering is a convenience and exposure-reduction measure, not the enforcement boundary.
+
+| Application role | Allowed tools | Analytical capability |
+|---|---:|---|
+| `financial_analyst` | 12 | Full registered lending, portfolio, risk and temporal tools |
+| `lending_analyst` | 7 | Common metadata/health plus lending and period financial tools |
+| `portfolio_analyst` | 6 | Common tools plus portfolio summary |
+| `risk_analyst` | 6 | Common tools plus risk summary |
+| `auditor` | 5 | Common metadata/health tools |
+
+The five common tools cover health, registry listing, metric definition, semantic resolution and reporting period resolution. The role table is the **tool allowlist**, not a database entitlement grant. At present, only the full financial analyst and the explicitly configured Nano Loan pilot subject have an analytics database binding. Other unmapped subjects fail closed on data access. Mixed-category historical and trend tools are withheld from restricted roles. Per-field metric filtering is not implemented.
+
+### 10.3 — PostgreSQL RLS & Direct Database Identity Binding
+
+- Enabled and forced RLS on all five lending tables with ten SELECT policies; full and Nano Loan scopes have separate read-only PostgreSQL logins.
+- Scope is selected from the authenticated subject and role using trusted server configuration, not a prompt or tool argument.
+- The restricted login cannot assume the full-reader role or bypass RLS. Each connection verifies identity, read-only privileges and expected policies.
+- Approved SQL is predefined and parameterized. No arbitrary model-generated SQL is executed.
+
+Verified exact row sets:
+
+| Lending table | Full reader | Nano Loan reader (product 1) |
+|---|---:|---:|
+| dim_customer | 1,000 | 792 |
+| dim_product | 3 | 1 |
+| fact_loans | 5,000 | 1,666 |
+| fact_repayments | 9,015 | 3,464 |
+| fact_loan_snapshot | 284,077 | 95,094 |
+
+Live scoped risk results (synthetic, November 30, 2026): GLP PKR 2,022,554.32, PAR30 37.07%, delinquency rate 60.46%. The restricted CLI labels the Nano Loan scope on every financial response, refuses full-product and unsupported lending requests, and performs no LLM calls. This is a single-product pilot, not general tenant isolation.
+
+### 10.4 — Audit Logging & Governance
+
+| Milestone | Implementation | Local validation |
+|---|---|---|
+| 10.4.1 Audit foundation | Dedicated insert-only audit writer; server timestamps and structured events | PASS |
+| 10.4.2 Live MCP integration | Authentication/session/tool lifecycle, correlation IDs, fail-closed audit boundary | PASS |
+| 10.4.3 Administrative audit | Identity and role changes, credential issue/revoke, policy revisions | PASS |
+| 10.4.4 Audit reporting | Dedicated SELECT-only reporter, lifecycle reconstruction, rule-based alerting | PASS |
+| 10.4.5 Audit retention and tamper-evident export | Proposed retention assessment and trusted integrity verification | Planned |
+
+**Governance ledgers**
+
+| Ledger | Coverage |
+|---|---|
+| `governance.audit_events` | Authentication, session binding, tool authorization and started/terminal tool lifecycle events |
+| `governance.admin_audit_events` | Recognized mutating identity/RBAC CLI actions, including role changes and credential revocation |
+
+MCP events use internally generated correlation IDs, fixed event/reason codes, opaque identifiers, approved role/scope, known tool names and timing metadata. No raw prompts, arguments, financial results, customer identifiers, bearer secrets, passwords or SQL are recorded.
+
+Administratively audited actions use started → prepared → success lifecycle evidence or explicit denied/error events. The PostgreSQL ledger and SQLite stores do not share a distributed transaction. A terminal audit failure can leave a local mutation committed with prepared evidence but without final acknowledgment. Review that evidence and local state rather than retrying blindly.
+
+#### Database privilege separation
+
+Verified in DBeaver after the Phase 10.4.4 migration:
+
+| PostgreSQL role | Read audit ledgers | Insert audit events | Modify audit events | Lending schema access |
+|---|---|---|---|---|
+| `finsight_audit_reporter` | Yes | No | No | No |
+| `finsight_audit_writer` | No | Yes (permitted columns) | No | No |
+| `finsight_auditor` (NOLOGIN) | Yes | No | No | No |
+| `finsight_nano_reader` | No | No | No | Yes — RLS scoped |
+| `finsight_reader` | No | No | No | Yes — full synthetic lending scope |
+
+This separates operational reporting, audit ingestion and financial analytics. The auditor application role is distinct from the PostgreSQL auditor/reporter roles. Audit rows are append-only for the granted writer, not immutable against a trusted database administrator.
+
+#### Audit reporting and security monitoring
+
+The reporter connects directly with its own credentials, verifies role/privilege isolation, and runs fixed queries in a REPEATABLE READ READ ONLY transaction. It reconciles counts within a single snapshot, distinguishes events from correlations, reconstructs complete correlation history up to the snapshot, and detects incomplete lifecycles across all ages. Default JSON output is aggregate-only; optional bounded details contain sensitive opaque IDs.
+
+| Monitoring rule | Initial pilot threshold |
+|---|---|
+| AUTH_DENIAL_BURST | 5 distinct authentication/session denial correlations in 15 minutes |
+| ACCESS_DENIAL_BURST | 3 distinct denied tool correlations in 15 minutes |
+| STALE_MCP_LIFECYCLE | At least 1 incomplete tool correlation beyond grace |
+| STALE_ADMIN_LIFECYCLE | At least 1 incomplete administrative correlation beyond grace |
+| UNEXPECTED_LIFECYCLE | At least 1 reviewed correlation in report scope |
+| AUDIT_RECORDED_ERRORS | At least 1 recorded error in report window |
+
+Default report window: 24 hours (1–168 supported). Default stale grace: 120 seconds (30–3600 supported). Thresholds are pilot defaults, not proof of compromise. Monitoring runs on demand with no OpenAI calls, not as a background alerting service. No alerts means no configured rules triggered in the observed ledger, not that the environment is risk-free.
+
+```powershell
+python -m finsight.audit_report --hours 24
+python -m finsight.audit_report --hours 24 --fail-on-alerts
+```
+
+The second command returns exit 2 when a rule triggers, 1 for a failed report, and 0 for successful reporting without alerts. Keep raw reports and detailed audit evidence private.
+
+#### Latest live validation — December 29, 2026
+
+| Check | Observed result |
+|---|---|
+| Direct isolated reporting login and read-only snapshot | PASS |
+| Lending access and writer/admin role switches denied | PASS |
+| Independent event totals reconciled in same snapshot | PASS |
+| Independent DBeaver role/ledger privilege matrix | PASS |
+| Phase 10.4.3 isolated administrative smoke | 9 successful and 2 denied correlations; 31 events |
+| Phase 10.4.4 24-hour report sample | 23 MCP events + 31 administrative events = 54 events |
+| Sample report stale/in-progress/review and monitoring alerts | 0 |
+| LLM API requests in reporting smoke | 0 |
+
+The counts describe one observed validation window, not expected fixed production totals. The administrative smoke uses temporary identity and policy stores, not existing users. Audit reports do not observe events that were never persisted.
+
+### Security documentation
+
+| Topic | Guide |
+|---|---|
+| Local identity and authentication | [Identity](docs/phase10-identity.md) · [Authentication](docs/phase10-authentication.md) |
+| Authorization | [RBAC](docs/phase10-rbac.md) |
+| Database protection | [RLS](docs/phase10-rls.md) · [Direct login and binding](docs/phase10-rls-binding.md) |
+| Audit ledgers | [Audit foundation](docs/phase10-audit-foundation.md) · [Live MCP auditing](docs/phase10-mcp-audit.md) · [Administrative auditing](docs/phase10-admin-audit.md) |
+| Monitoring | [Audit reporting](docs/phase10-audit-reporting.md) |
+
+These guides document the implementation at their respective milestones; follow the latest prerequisite and setup instructions rather than treating earlier prototype behavior as the current security boundary.
 
 ## Dynamic Server Health Check
 
@@ -699,7 +866,7 @@ Example validated response (selected fields):
 }
 ```
 
-The health endpoint also returns the available tools. Its stage describes the server analytics layer; Phases 8–9 add evaluation and hybrid execution around that server. Latency varies by environment.
+This earlier full-scope analytics health example is retained for reference. The module command is for a trusted local operator; MCP access to health is authenticated and authorized, and scoped health reflects the bound identity. The stage describes the analytics layer, not completion of the security roadmap. Latency varies by environment.
 
 ## Core Project Structure
 
@@ -709,7 +876,16 @@ finsight-mcp/
 │   ├── images/
 │   │   └── finsight-architecture.png
 │   ├── phase9-validation.md
-│   └── phase9-performance.md
+│   ├── phase9-performance.md
+│   ├── phase10-identity.md
+│   ├── phase10-authentication.md
+│   ├── phase10-rbac.md
+│   ├── phase10-rls.md
+│   ├── phase10-rls-binding.md
+│   ├── phase10-audit-foundation.md
+│   ├── phase10-mcp-audit.md
+│   ├── phase10-admin-audit.md
+│   └── phase10-audit-reporting.md
 ├── evaluations/
 │   ├── cases.json
 │   ├── baselines/
@@ -717,9 +893,21 @@ finsight-mcp/
 │   └── reports/                    # Generated locally
 ├── scripts/
 │   ├── generate_synthetic_data.py
-│   └── benchmark_monthly_trends.py
+│   ├── benchmark_monthly_trends.py
+│   ├── verify_rls.py
+│   ├── verify_audit_foundation.sql
+│   ├── verify_mcp_audit.sql
+│   ├── verify_admin_audit.sql
+│   └── verify_audit_reporting.sql
 ├── sql/
-│   └── 002_backfill_historical_snapshots.sql
+│   ├── 002_backfill_historical_snapshots.sql
+│   ├── 003_enable_product_rls.sql
+│   ├── 004_enable_nano_login.sql
+│   ├── 005_create_governance.sql
+│   ├── 006_enable_audit_writer_login.sql
+│   ├── 007_create_admin_audit.sql
+│   ├── 008_create_audit_reporter.sql
+│   └── 009_enable_audit_reporter_login.sql
 ├── src/
 │   └── finsight/
 │       ├── __init__.py
@@ -746,7 +934,23 @@ finsight-mcp/
 │       ├── conversation_context.py
 │       ├── context_router.py
 │       ├── ambiguity_resolution.py
-│       └── phase9_benchmark.py
+│       ├── phase9_benchmark.py
+│       ├── identity.py
+│       ├── security_session.py
+│       ├── security_check.py
+│       ├── rbac.py
+│       ├── rbac_check.py
+│       ├── data_entitlement.py
+│       ├── scoped_agent.py
+│       ├── rls_check.py
+│       ├── audit.py
+│       ├── audit_check.py
+│       ├── audit_integration.py
+│       ├── audit_integration_check.py
+│       ├── admin_audit.py
+│       ├── admin_audit_check.py
+│       ├── audit_report.py
+│       └── audit_report_check.py
 ├── tests/
 │   ├── test_database.py
 │   ├── test_lending.py
@@ -764,7 +968,17 @@ finsight-mcp/
 │   ├── test_evaluation.py
 │   ├── test_evaluation_runner.py
 │   ├── test_conversation_context.py
-│   └── test_phase9_benchmark.py
+│   ├── test_phase9_benchmark.py
+│   ├── test_identity.py
+│   ├── test_security_session.py
+│   ├── test_rbac.py
+│   ├── test_rls_verifier.py
+│   ├── test_data_entitlement.py
+│   ├── test_database_scope.py
+│   ├── test_audit.py
+│   ├── test_audit_integration.py
+│   ├── test_admin_audit.py
+│   └── test_audit_report.py
 ├── .gitignore
 ├── pyproject.toml
 └── README.md
@@ -779,12 +993,13 @@ This tree highlights the core project components; additional SQL and supporting 
 | Python 3.12 | Core application development |
 | Model Context Protocol SDK | Standardized AI-to-tool communication |
 | OpenAI Agents SDK / OpenAI API | Language model and agent integration |
-| PostgreSQL 18 | Financial data storage |
+| PostgreSQL 18 | Financial data storage, RLS and governance ledgers |
+| SQLite (Python standard library) | Private local identity and authorization stores |
 | Psycopg | PostgreSQL connectivity |
 | Python-dotenv | Environment configuration |
 | Pytest | Automated testing and regression validation |
 | Python standard library (JSON, regex, Decimal, hashlib) | Deterministic evaluation and benchmark reporting |
-| MCP Inspector | Protocol and tool testing |
+| MCP Inspector | Earlier development protocol testing; current server requires authenticated clients |
 | Git & GitHub | Source control and collaboration |
 
 ## Getting Started
@@ -816,6 +1031,8 @@ The project package declares MCP, Psycopg, and Python-dotenv dependencies. The s
 
 Create `finsight_db` and the `lending` schema using the project SQL scripts. Generate the synthetic dataset and apply the historical snapshot backfill with an authorized database account. Configure the dedicated read-only application role after provisioning. The regression tests expect the fixed synthetic dataset used in the project.
 
+For a new installation, apply the Phase 10 database migrations in order, following the specific [RLS binding](docs/phase10-rls-binding.md), [audit foundation](docs/phase10-audit-foundation.md), [administrative audit](docs/phase10-admin-audit.md) and [reporting](docs/phase10-audit-reporting.md) guides. Migrations 004, 006 and 009 enable independent logins only after the corresponding private passwords have been set through psql. Keep privileged provisioning separate from application runtime. Do not rerun completed migrations or initialize over existing identity/policy stores. Administrative CLI mutations now require the audit writer configuration; provision the governance ledgers before enrolling users with the current CLI. The checked-in example values are placeholders only.
+
 ### 5. Configure Environment Variables
 
 Create a local `.env` file. Example placeholders:
@@ -825,7 +1042,11 @@ DB_HOST=localhost
 DB_PORT=5433
 DB_NAME=finsight_db
 DB_USER=finsight_reader
-DB_PASSWORD=your_local_password
+DB_PASSWORD=your_local_full_reader_password
+DB_NANO_PASSWORD=your_local_nano_reader_password
+FINSIGHT_NANO_SUBJECT_ID=your_explicitly_authorized_nano_subject_id
+DB_AUDIT_PASSWORD=your_local_audit_writer_password
+DB_AUDIT_REPORT_PASSWORD=your_local_audit_reporter_password
 
 OPENAI_API_KEY=your_openai_api_key
 OPENAI_MODEL=your_supported_model_id
@@ -840,7 +1061,7 @@ OPENAI_CACHED_INPUT_PRICE=0.01
 OPENAI_OUTPUT_PRICE=0.50
 ```
 
-The price entries are configuration examples, not verified current model prices. Set the model and rates to match your account and applicable pricing. Never commit actual credentials or API keys.
+The price entries are configuration examples, not verified current model prices. Set the model and rates to match your account and applicable pricing. Use independent passwords for the database logins and keep the local environment private. The Nano subject ID must match the actual authorized pilot identity. Never commit actual passwords, API keys, local identity/policy stores, generated FinSight bearer credentials or private audit evidence. Keep generated bearer credentials in a secure credential manager, not in .env or command arguments.
 
 ### 6. Validate Database & Analytics
 
@@ -853,56 +1074,74 @@ python -m finsight.historical
 python -m finsight.trends
 ```
 
-### 7. Run Offline Tests
+### 7. Run the Regression Suite
 
-```bash
+```powershell
 python -m pytest -q
 ```
 
-### 8. Run the MCP Server
+Some tests require the configured local synthetic PostgreSQL database. No paid model calls are needed for the regression suite.
 
-```bash
-python -m finsight.server
-```
+### 8. Provision Local Identity and Role (new installation only)
 
-The server uses STDIO transport and is normally launched by an MCP client.
-
-### 9. Test Through MCP Inspector
-
-With Node.js/npm available:
+After database and audit configuration is ready, initialize each private store only if it is absent, following the security guides. Example synthetic full analyst enrollment:
 
 ```powershell
-npx -y @modelcontextprotocol/inspector .\.venv\Scripts\python.exe -m finsight.server
+python -m finsight.identity init
+python -m finsight.rbac init
+python -m finsight.identity create-user --username demo_analyst
+python -m finsight.rbac assign --username demo_analyst --role financial_analyst
+python -m finsight.identity issue-token --username demo_analyst --ttl-hours 8
 ```
+
+For an existing installation, do not reinitialize or recreate users. Use the existing valid credential or issue a replacement through the audited CLI. Store issued credentials privately; do not copy console issuance output into reports or chat. Follow the RLS binding guide to create and explicitly bind the separate risk pilot subject when needed.
+
+### 9. Validate the Authenticated MCP and Audit Boundaries
+
+```powershell
+python -m finsight.security_check
+python -m finsight.rbac_check
+python -m finsight.rls_check
+python -m finsight.audit_check
+python -m finsight.audit_integration_check
+python -m finsight.admin_audit_check
+python -m finsight.audit_report_check
+python -m finsight.audit_report --hours 24
+```
+
+Enter the valid financial_analyst credential for security_check and the configured Nano risk_analyst credential for rbac_check, rls_check and audit_integration_check. Credentials are entered at hidden prompts. The verification commands may deliberately create synthetic audit events; reporting itself is read-only. Use the authorized administrator in DBeaver for the independent SQL verification scripts in the corresponding guides. No OpenAI calls are required by these checks.
+
+The STDIO server is normally launched by an authenticated MCP client. Direct startup without credentials (`python -m finsight.server`) must fail; the old unauthenticated MCP Inspector invocation no longer works by design. Use the authenticated smoke client instead of placing a bearer into Inspector configuration or command-line arguments.
 
 ### 10. Launch FinSight AI
 
-```bash
+```powershell
 python -m finsight.agent --mode hybrid --payload-mode compact
 ```
 
-Example startup:
+Authenticate at the hidden credential prompt. A full analyst can use all 12 registered tools; the configured Nano Loan analyst receives a deterministic, explicitly scoped current-risk interface. Use `/whoami` to verify local identity and role.
+
+Example authenticated interaction for a full analyst (synthetic):
 
 ```text
-FINSIGHT AI - FINANCIAL INTELLIGENCE ASSISTANT
-Execution mode : hybrid
-Payload mode   : compact
-Memory turns   : 6
-Session budget : $0.25
-Data source    : Synthetic
-MCP connection successful.
-Discovered tools: 12
+What was our GLP in October 2026?
+Gross Loan Portfolio: PKR 8,300,321.74 (as of 2026-10-31).
+
+And what about PAR30?
+Portfolio at Risk 30: 7.97% (as of 2026-10-31).
 ```
 
-### 11. Run the final benchmark
+These validated historical questions required zero OpenAI API requests in the Phase 10.1.2 smoke. They are not a new end-to-end performance benchmark.
+
+### 11. Re-run the Phase 9 benchmark workload with current security enabled
 
 ```powershell
-python -m finsight.evaluation_runner --mode llm-only --profile --payload-mode compact --output evaluations/reports/phase9_5_4_llm_only.json
-python -m finsight.evaluation_runner --mode hybrid --profile --payload-mode compact --output evaluations/reports/phase9_5_4_hybrid.json
-python -m finsight.phase9_benchmark --llm-only evaluations/reports/phase9_5_4_llm_only.json --hybrid evaluations/reports/phase9_5_4_hybrid.json --output evaluations/reports/phase9_5_4_summary.json --markdown docs/phase9-performance.md
+python -m finsight.evaluation_runner --mode llm-only --profile --payload-mode compact --output evaluations/reports/phase10_authenticated_llm_only.json
+python -m finsight.evaluation_runner --mode hybrid --profile --payload-mode compact --output evaluations/reports/phase10_authenticated_hybrid.json
+python -m finsight.phase9_benchmark --llm-only evaluations/reports/phase10_authenticated_llm_only.json --hybrid evaluations/reports/phase10_authenticated_hybrid.json --output evaluations/reports/phase10_authenticated_summary.json --markdown evaluations/reports/phase10_authenticated_performance.md
 ```
 
-The first two commands make paid API requests with the default USD 0.05 soft evaluation budget per run. The third is offline. Use new output filenames if these already exist. See the [validation guide](docs/phase9-validation.md).
+The first two commands require a valid financial_analyst credential and configured audit writer, and make paid API requests with the default USD 0.05 soft evaluation budget per run. The third is offline. The example paths keep post-security reports separate from the historical Phase 9 evidence. Use new filenames if these already exist. Do not overwrite the accepted Phase 9 benchmark or baseline. The existing Phase 9 validator may require an update for post-security metadata or revised acceptance targets. See the [validation guide](docs/phase9-validation.md). Security checks and audit commits add work; post-security latency and matched evaluation results are not yet established.
 
 ## Development Roadmap
 
@@ -978,12 +1217,23 @@ The first two commands make paid API requests with the default USD 0.05 soft eva
 
 Cross-model comparison remains a separate future experiment, outside the completed matched-mode benchmark.
 
-### Phase 10 — Enterprise Security & Governance
+### Phase 10 — Enterprise Security & Governance (In Progress)
 
-- [ ] Authentication and authorization
-- [ ] End-user identity propagation and row-level security
-- [ ] Governed metric access and prompt injection defenses
-- [ ] Comprehensive audit logging and enterprise monitoring
+- [x] 10.1.1 — Local identity and expiring/revocable credentials
+- [x] 10.1.2 — Mandatory MCP authentication and trusted session propagation
+- [x] 10.2 — Deny-by-default tool-level RBAC
+- [x] 10.3.1 — PostgreSQL row-level security and exact row-set validation
+- [x] 10.3.2 — Direct database login and explicit Nano Loan identity binding
+- [ ] 10.3.3 — Full authenticated golden benchmark and security performance remeasurement
+- [x] 10.4.1 — Least-privilege audit foundation
+- [x] 10.4.2 — Live MCP audit integration
+- [x] 10.4.3 — Administrative and policy change auditing
+- [x] 10.4.4 — Read-only audit reporting and on-demand security monitoring
+- [ ] 10.4.5 — Audit retention and tamper-evident export (next)
+- [ ] 10.5 — Broader negative/security regression, governed metric access, prompt-injection defenses and release gates
+- [ ] Continuous monitoring, external audit evidence storage and operational recovery controls
+
+The current local controls are validated under a trusted-host threat model. Further generalization and production security remain separate work.
 
 ### Phase 11 — Conversational Financial Dashboard
 
@@ -1019,23 +1269,30 @@ The final results satisfy the predefined thresholds. The Phase 8 historical base
 - LLM fallback remains probabilistic. Deterministic routing supports only recognized intents and uses validated evidence; it does not guarantee all possible questions are safe or correct.
 - Only one matched benchmark pair was measured in Phase 9.5.4. Multiple independent runs, broader workloads, cross-model comparisons and production-load testing remain future work.
 - API costs are estimates and may vary with pricing, cache behavior, and unsuccessful requests.
-- Enterprise authentication, RLS, audit controls, dashboard, and production deployment remain planned.
+- Local bearer authentication is not SSO, MFA or production OAuth/OIDC. Local OS administrators can access or modify trusted code, stores and credentials; Windows ACLs require external management.
+- RLS covers the fixed full-reader/Nano Loan pilot, not arbitrary user/product/tenant entitlements. RBAC is tool-level, not per-field or per-metric. The scoped assistant is current-risk-only.
+- No prompt injection defense is claimed beyond the implemented authorization, scope and refusal boundaries; broader adversarial evaluation remains pending.
+- Audit ledgers are append-only for the application writer, not tamper-proof against privileged administrators. Unpersisted events, direct store/SQL edits, malformed requests rejected before the guard, and reporter access are not comprehensively audited.
+- Administrative actions trust the local OS operator, not a separately authenticated named administrator. SQLite changes and PostgreSQL audit commits are not atomic across databases; an audit outage may block emergency revocation.
+- Audit reporting is on demand, not continuous alert delivery. Retention, independent integrity anchoring, immutable external export and audited break-glass procedures are not implemented yet.
+- A full matched golden evaluation and latency/cost remeasurement under current Phase 10 controls are pending. The Phase 9 figures above must not be interpreted as current security-enabled performance.
+- Dashboard, remote transport security, production deployment, load testing and independent security review remain planned.
 
 ## Current Project Status
 
-**Hybrid Conversational Financial Intelligence MVP — Phase 9 complete**
+**Authenticated Hybrid Financial Intelligence MVP — Phase 10.4.4 validated**
 
-Nine of twelve development phases are complete. Phase 9.5.4 passed the full local regression and all matched benchmark acceptance checks.
+Phases 1–9 are complete. Phase 10 is in progress, with local authentication, RBAC, RLS, direct scoped connection binding, live MCP auditing, administrative auditing and audit reporting validated.
 
-- 12 MCP tools, 27 registered KPIs and 91 days of synthetic historical snapshots.
-- 443 automated tests and 185 subtests passed.
-- Both matched execution modes passed all 15 golden cases and their 153 configured checks.
-- The hybrid mode served 93.33% of the benchmark cases without an LLM API call.
-- Average hybrid latency: 0.477 seconds; estimated API cost: 94.49% lower than the matched LLM-only control.
+- 12 registered MCP tools, 27 registered KPIs and 91 days of synthetic historical snapshots.
+- Latest regression: **677 passed, 1 skipped, 307 subtests passed**.
+- Phase 9 historical matched benchmark: 15/15 golden cases in each mode; all 153 configured checks in each mode and 10 acceptance gates passed.
+- Phase 9 hybrid benchmark: 93.33% deterministic coverage, 0.477 seconds mean latency, 94.49% lower estimated API cost versus matched LLM-only control.
+- Phase 10: independent database-role and scope isolation, audited protected operations, direct reporter privilege checks and on-demand rule-based monitoring verified with no LLM calls in the security/reporting smoke tests.
 
-**Next milestone: Phase 10 — Enterprise Security & Governance.**
+**Next milestone: Phase 10.4.5 — Audit Retention & Tamper-Evident Export.**
 
-Enterprise-grade identity propagation, authorization, auditability and remote deployment are planned; Phase 9 completion does not imply production certification.
+Planned: non-destructive retention assessment, secure evidence export, content hashes, trusted manifest verification and independent evidence validation. No audit deletion or completed export capability is claimed. FinSight remains a synthetic-data research and portfolio MVP, not a production-certified financial platform.
 
 ## Author
 
