@@ -19,6 +19,11 @@ import finsight.security_session as security
 
 class TestRBAC(unittest.TestCase):
     def setUp(self):
+        # CLI mutations now require an audited write; tests use real temporary
+        # SQLite stores with fake PostgreSQL persistence.
+        audit_patch = patch("finsight.admin_audit.append_admin_event", side_effect=lambda event: event.event_id)
+        audit_patch.start()
+        self.addCleanup(audit_patch.stop)
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)

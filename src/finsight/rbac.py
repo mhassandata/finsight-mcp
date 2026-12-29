@@ -2,6 +2,7 @@
 
 Role administration is a local OS-operator CLI; never exposed as MCP tools.
 Neither role nor subject can be chosen by an untrusted tool/request argument.
+Mutating CLI commands use the administrative audit ledger.
 """
 from __future__ import annotations
 
@@ -123,23 +124,46 @@ class PolicyStore:
             conn.close()
             raise
 
-    def assign(self, subject_id: str, role: str) -> RoleAssignment:
+    def assign(self, subject_id: str, role: str, *, _audit_prepare=None) -> RoleAssignment:
         """Trusted operator only. A new assignment ID invalidates old sessions."""
         if not _valid_id(subject_id) or not isinstance(role, str) or role not in ROLE_TOOLS:
             raise PolicyStoreError("Invalid subject or role.")
         assignment = RoleAssignment(subject_id, role, uuid.uuid4().hex)
         with closing(self._connect()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            previous = conn.execute("SELECT role, assignment_id FROM role_assignments WHERE subject_id=?",
+                                    (subject_id,)).fetchone()
+            if _audit_prepare is not None and previous is not None and (
+                    previous["role"] not in ROLE_TOOLS or not _valid_id(previous["assignment_id"])):
+                raise PolicyStoreError("Existing role assignment invalid.")
             conn.execute("""INSERT INTO role_assignments(subject_id, role, assignment_id, assigned_at)
                 VALUES (?, ?, ?, ?) ON CONFLICT(subject_id) DO UPDATE SET
                 role=excluded.role, assignment_id=excluded.assignment_id, assigned_at=excluded.assigned_at
                 """, (subject_id, role, assignment.assignment_id, int(time.time())))
+            if _audit_prepare is not None:
+                _audit_prepare(target_subject_id=subject_id,
+                               previous_role=previous["role"] if previous else None,
+                               previous_assignment_id=previous["assignment_id"] if previous else None,
+                               new_role=role, new_assignment_id=assignment.assignment_id)
         return assignment
 
-    def unassign(self, subject_id: str) -> bool:
+    def unassign(self, subject_id: str, *, _audit_prepare=None) -> bool:
         if not _valid_id(subject_id):
             raise PolicyStoreError("Invalid subject ID.")
         with closing(self._connect()) as conn, conn:
-            return conn.execute("DELETE FROM role_assignments WHERE subject_id=?", (subject_id,)).rowcount == 1
+            conn.execute("BEGIN IMMEDIATE")
+            previous = conn.execute("SELECT role, assignment_id FROM role_assignments WHERE subject_id=?",
+                                    (subject_id,)).fetchone()
+            if previous is None:
+                return False
+            if _audit_prepare is not None and (
+                    previous["role"] not in ROLE_TOOLS or not _valid_id(previous["assignment_id"])):
+                raise PolicyStoreError("Existing role assignment invalid.")
+            changed = conn.execute("DELETE FROM role_assignments WHERE subject_id=?", (subject_id,)).rowcount == 1
+            if changed and _audit_prepare is not None:
+                _audit_prepare(target_subject_id=subject_id, previous_role=previous["role"],
+                               previous_assignment_id=previous["assignment_id"])
+            return changed
 
     def lookup(self, subject_id: str) -> RoleAssignment:
         """Fresh policy decision input; no assignment/malformed store is denial."""
@@ -181,24 +205,40 @@ def main(argv=None):
             p.add_argument("--role", required=True, choices=tuple(ROLE_TOOLS))
     args = parser.parse_args(argv)
     store = PolicyStore()
+    from finsight.admin_audit import AdminAuditError, run_admin
+
+    def audited(action, operation):
+        return run_admin(action, operation, rejected=(PolicyStoreError, IdentityStoreError))
+
+    def initialize(prepare):
+        prepare()
+        store.initialize()
+
+    def assign(prepare):
+        return store.assign(_resolve_subject(args.username, active=True), args.role,
+                            _audit_prepare=prepare)
+
+    def unassign(prepare):
+        if not store.unassign(_resolve_subject(args.username, active=False), _audit_prepare=prepare):
+            raise PolicyStoreError("Role assignment not found.")
+
     try:
         if args.command == "init":
-            store.initialize()
+            audited("policy_init", initialize)
             print("Policy store initialized. No roles assigned by default.")
         elif args.command == "roles":
             print(json.dumps({role: sorted(tools) for role, tools in ROLE_TOOLS.items()}, indent=2))
         elif args.command == "list":
             print(json.dumps(store.list_assignments(), indent=2))
         elif args.command == "assign":
-            a = store.assign(_resolve_subject(args.username, active=True), args.role)
+            a = audited("assign_role", assign)
             print("Role assigned:", a.role)
             print("Authorized MCP tools:", len(a.allowed_tools))
         elif args.command == "unassign":
-            if not store.unassign(_resolve_subject(args.username, active=False)):
-                raise PolicyStoreError("Role assignment not found.")
+            audited("remove_role", unassign)
             print("Role removed.")
         return 0
-    except (PolicyStoreError, IdentityStoreError) as error:
+    except (PolicyStoreError, IdentityStoreError, AdminAuditError) as error:
         print(str(error), file=sys.stderr)
         return 1
     except (OSError, sqlite3.Error):

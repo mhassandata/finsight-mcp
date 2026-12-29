@@ -2,7 +2,8 @@
 
 This module is a verifier and enrollment utility, not MCP transport access
 control. The local OS account owns the store; never accept its path from an
-untrusted request. No dependency on PostgreSQL, MCP or OpenAI.
+untrusted request. Verification and trusted store APIs remain independent of
+PostgreSQL; mutating operator CLI commands require the dedicated audit writer.
 """
 from __future__ import annotations
 
@@ -163,7 +164,7 @@ class IdentityStore:
             conn.close()
             raise
 
-    def create_subject(self, username: str) -> str:
+    def create_subject(self, username: str, *, _audit_prepare=None) -> str:
         username = _username(username)
         subject_id = uuid.uuid4().hex
         try:
@@ -172,11 +173,13 @@ class IdentityStore:
                     "INSERT INTO subjects(subject_id, username, created_at) VALUES (?, ?, ?)",
                     (subject_id, username, self._now()),
                 )
+                if _audit_prepare is not None:
+                    _audit_prepare(target_subject_id=subject_id)
         except sqlite3.IntegrityError:
             raise IdentityStoreError("Username already exists; not replaced.") from None
         return subject_id
 
-    def issue(self, username: str, ttl_seconds: int = 8 * 3600) -> IssuedCredential:
+    def issue(self, username: str, ttl_seconds: int = 8 * 3600, *, _audit_prepare=None) -> IssuedCredential:
         username = _username(username)
         if type(ttl_seconds) is not int or not 1 <= ttl_seconds <= MAX_TTL_SECONDS:
             raise IdentityStoreError("Credential lifetime must be between 1 second and 7 days.")
@@ -198,6 +201,8 @@ class IdentityStore:
                 VALUES (?, ?, ?, ?, ?)""",
                 (cid, subject["subject_id"], _digest(token), now, now + ttl_seconds),
             )
+            if _audit_prepare is not None:
+                _audit_prepare(target_subject_id=subject["subject_id"], target_credential_id=cid)
         return IssuedCredential(cid, now + ttl_seconds, token)
 
     def authenticate(self, token: str) -> AuthenticatedPrincipal:
@@ -232,24 +237,36 @@ class IdentityStore:
         except (OSError, sqlite3.Error, IdentityStoreError, TypeError, ValueError, OverflowError):
             raise AuthenticationError(AUTH_FAILURE) from None
 
-    def revoke(self, credential_id: str) -> bool:
+    def revoke(self, credential_id: str, *, _audit_prepare=None) -> bool:
         if not isinstance(credential_id, str) or not CREDENTIAL_ID.fullmatch(credential_id):
             raise IdentityStoreError("Invalid credential ID.")
         with closing(self._connect()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
             result = conn.execute(
                 "UPDATE credentials SET revoked_at = ? WHERE credential_id = ? AND revoked_at IS NULL",
                 (self._now(), credential_id),
             )
-            return result.rowcount == 1
+            changed = result.rowcount == 1
+            if changed and _audit_prepare is not None:
+                subject = conn.execute("SELECT subject_id FROM credentials WHERE credential_id=?",
+                                       (credential_id,)).fetchone()
+                _audit_prepare(target_subject_id=subject["subject_id"], target_credential_id=credential_id)
+            return changed
 
-    def disable_subject(self, username: str) -> bool:
+    def disable_subject(self, username: str, *, _audit_prepare=None) -> bool:
         username = _username(username)
         with closing(self._connect()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
             result = conn.execute(
                 "UPDATE subjects SET disabled_at = ? WHERE username = ? AND disabled_at IS NULL",
                 (self._now(), username),
             )
-            return result.rowcount == 1
+            changed = result.rowcount == 1
+            if changed and _audit_prepare is not None:
+                subject = conn.execute("SELECT subject_id FROM subjects WHERE username=?",
+                                       (username,)).fetchone()
+                _audit_prepare(target_subject_id=subject["subject_id"])
+            return changed
 
     def subjects(self) -> list[dict]:
         with closing(self._connect(readonly=True)) as conn:
@@ -290,16 +307,39 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("verify")
     args = parser.parse_args(argv)
     store = IdentityStore()
+    # Import at CLI entry, avoiding dependency/circular imports for the
+    # read-only verifier and trusted in-process store APIs.
+    from finsight.admin_audit import AdminAuditError, run_admin
+
+    def audited(action, operation):
+        return run_admin(action, operation, rejected=(IdentityStoreError,))
+
+    def initialize(prepare):
+        prepare()
+        store.initialize()
+
+    def issue(prepare):
+        if not sys.stdout.isatty():
+            raise IdentityStoreError("Issue credentials only in an interactive terminal.")
+        return store.issue(args.username, args.ttl_hours * 3600, _audit_prepare=prepare)
+
+    def revoke(prepare):
+        if not store.revoke(args.credential_id, _audit_prepare=prepare):
+            raise IdentityStoreError("Credential not found or already revoked.")
+
+    def disable(prepare):
+        if not store.disable_subject(args.username, _audit_prepare=prepare):
+            raise IdentityStoreError("Subject not found or already disabled.")
+
     try:
         if args.command == "init":
-            store.initialize()
+            audited("identity_init", initialize)
             print("Identity store initialized in your local user profile.")
         elif args.command == "create-user":
-            print("Subject created:", store.create_subject(args.username))
+            print("Subject created:", audited("create_subject", lambda prepare:
+                  store.create_subject(args.username, _audit_prepare=prepare)))
         elif args.command == "issue-token":
-            if not sys.stdout.isatty():
-                raise IdentityStoreError("Issue credentials only in an interactive terminal.")
-            issued = store.issue(args.username, args.ttl_hours * 3600)
+            issued = audited("issue_credential", issue)
             print("Credential ID:", issued.credential_id)
             print("Expires (UTC):", _utc(issued.expires_at))
             print("Copy the generated credential to a secure credential manager. It is displayed once.")
@@ -309,12 +349,10 @@ def main(argv: list[str] | None = None) -> int:
             print("Authentication successful.")
             print(json.dumps(principal.public_metadata(), indent=2))
         elif args.command == "revoke-token":
-            if not store.revoke(args.credential_id):
-                raise IdentityStoreError("Credential not found or already revoked.")
+            audited("revoke_credential", revoke)
             print("Credential revoked.")
         elif args.command == "disable-user":
-            if not store.disable_subject(args.username):
-                raise IdentityStoreError("Subject not found or already disabled.")
+            audited("disable_subject", disable)
             print("Subject disabled.")
         elif args.command == "list-users":
             print(json.dumps(store.subjects(), indent=2))
@@ -327,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
     except (getpass.GetPassWarning, EOFError, KeyboardInterrupt):
         print("Credential input cancelled or secure terminal input unavailable.", file=sys.stderr)
         return 1
-    except IdentityStoreError as error:
+    except (IdentityStoreError, AdminAuditError) as error:
         print(str(error), file=sys.stderr)
         return 1
     except (sqlite3.Error, OSError):

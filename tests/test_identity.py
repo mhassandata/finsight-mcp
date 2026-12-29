@@ -18,6 +18,11 @@ from finsight.identity import (
 
 class TestIdentity(unittest.TestCase):
     def setUp(self):
+        # CLI mutations now require an audited write; tests use real temporary
+        # SQLite stores with fake PostgreSQL persistence.
+        audit_patch = patch("finsight.admin_audit.append_admin_event", side_effect=lambda event: event.event_id)
+        audit_patch.start()
+        self.addCleanup(audit_patch.stop)
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name) / "identity.sqlite3"
