@@ -33,6 +33,12 @@ class TestSecuritySession(unittest.TestCase):
         p = patch.object(security, "_server_session", None)
         p.start()
         self.addCleanup(p.stop)
+        # Unit tests use temporary stores and the real audit event contract,
+        # but no shared PostgreSQL writer. Live persistence has its own check.
+        audit_patch = patch("finsight.audit_integration.append_event",
+                            side_effect=lambda event: event.event_id)
+        audit_patch.start()
+        self.addCleanup(audit_patch.stop)
 
     def session(self):
         return security.AuthenticatedSession(self.issued.token, self.store)
@@ -214,21 +220,25 @@ class TestSecuritySession(unittest.TestCase):
     def test_real_server_entrypoint_denies_unauthenticated_before_sdk_import(self):
         env = dict(os.environ)
         env.pop(security.CREDENTIAL_ENV, None)
+        env["DB_AUDIT_PASSWORD"] = ""  # offline, prove failure still denies startup
         # Use actual installed module, not synthetic financial calls.
         p = subprocess.run([sys.executable,"-m","finsight.server"], env=env,
                            capture_output=True, text=True, timeout=15)
         self.assertEqual(p.returncode, 1)
         self.assertEqual(p.stdout, "")
-        self.assertEqual(p.stderr.strip(),"Authentication failed.")
+        self.assertEqual(p.stderr.strip().splitlines()[-1],"Authentication failed.")
+        self.assertIn("Required audit logging unavailable.", p.stderr)
 
     def test_real_server_entrypoint_denies_invalid_credential(self):
         env = dict(os.environ)
         env[security.CREDENTIAL_ENV] = "invalid-test-credential"
+        env["DB_AUDIT_PASSWORD"] = ""
         p = subprocess.run([sys.executable,"-m","finsight.server"], env=env,
                            capture_output=True, text=True, timeout=15)
         self.assertEqual(p.returncode, 1)
         self.assertEqual(p.stdout, "")
-        self.assertEqual(p.stderr.strip(),"Authentication failed.")
+        self.assertEqual(p.stderr.strip().splitlines()[-1],"Authentication failed.")
+        self.assertIn("Required audit logging unavailable.", p.stderr)
         self.assertNotIn("invalid-test-credential", p.stderr)
 
     def test_revoked_session_cannot_spawn_subprocess(self):

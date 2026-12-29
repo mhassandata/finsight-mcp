@@ -2,6 +2,7 @@ from dataclasses import FrozenInstanceError
 import asyncio
 import contextlib
 import io
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -28,7 +29,9 @@ class TestRBAC(unittest.TestCase):
         self.policy = PolicyStore(root/"authorization.sqlite3")
         self.policy.initialize()
         for p in (patch.object(security,"PolicyStore",return_value=self.policy),
-                  patch.object(security,"_server_session",None)):
+                  patch.object(security,"_server_session",None),
+                  patch("finsight.audit_integration.append_event",
+                        side_effect=lambda event: event.event_id)):
             p.start()
             self.addCleanup(p.stop)
 
@@ -152,11 +155,16 @@ class TestRBAC(unittest.TestCase):
             security.current_principal()
 
     def test_server_permits_risk_tool_and_context(self):
-        self.server("risk_analyst")
+        # DB tools now also preflight the existing Nano entitlement.
+        sid = self.identity.create_subject("demo_risk")
+        issued = self.identity.issue("demo_risk")
+        self.policy.assign(sid, "risk_analyst")
+        security._server_session = security.AuthenticatedSession(issued.token, self.identity)
         @security.authenticated_tool
         def get_risk_summary():
             return security.current_principal().subject_id
-        self.assertEqual(get_risk_summary(),self.sid)
+        with patch.dict(os.environ, {"FINSIGHT_NANO_SUBJECT_ID": sid}):
+            self.assertEqual(get_risk_summary(), sid)
         with self.assertRaises(AuthenticationError):
             security.current_principal()
 

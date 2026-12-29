@@ -37,6 +37,10 @@ def authenticated_tool(function):
             return guarded(*args, **kwargs)
         except (AuthenticationError, AuthorizationError):
             raise ToolError(DENIED) from None
+        except Exception:
+            # The guarded lifecycle records only a fixed failure code.
+            # Never expose raw database/driver exceptions to the MCP host.
+            raise ToolError("Tool execution failed.") from None
 
     return exposed
 
