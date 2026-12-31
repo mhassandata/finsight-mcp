@@ -11,6 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from finsight.security_session import prompt_authenticated_session, authorized_server_class
+from finsight.input_guard import InputRejected, screen_authenticated_input
 
 from finsight.evaluation import DEFAULT_CASES, evaluate_case, load_cases
 from finsight.hybrid import MODES, execute_turn, extract_tool_calls
@@ -160,6 +161,11 @@ async def run_live(args):
     cases = load_cases(args.cases)
     if args.limit is not None:
         cases = cases[:args.limit]
+    # Preflight the selected dataset before any model/tool requests or report
+    # creation. A denied case must not be written into a report or history.
+    for case in cases:
+        if not screen_authenticated_input(session, case["question"]).allowed:
+            raise InputRejected()
     started = datetime.now(timezone.utc)
     output = args.output or PROJECT_ROOT / "evaluations" / "reports" / f"evaluation_{started.strftime('%Y%m%dT%H%M%S_%fZ')}.json"
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -209,6 +215,9 @@ async def run_live(args):
               "summary": summarize(rows), "cases": rows}
     report["authentication_mode"] = "local_generated_bearer_v1"
     report["authorization_policy"] = {"version": authorized.policy_version, "role": authorized.role}
+    report["input_guard_sha256"] = hashlib.sha256(
+        (PROJECT_ROOT / "src" / "finsight" / "input_guard.py").read_bytes()
+    ).hexdigest()
     report["context_code_sha256"] = hashlib.sha256(
         (PROJECT_ROOT / "src" / "finsight" / "conversation_context.py").read_bytes()
     ).hexdigest()

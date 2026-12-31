@@ -19,6 +19,7 @@ from agents import (
 
 from agents.mcp import MCPServerStdio
 
+from finsight.input_guard import BLOCKED_MESSAGE, MAX_INPUT_CHARS, screen_authenticated_input
 from finsight.identity import AUTH_FAILURE, AuthenticationError
 from finsight.rbac import AuthorizationError
 from finsight.security_session import prompt_authenticated_session, authorized_server_class
@@ -327,15 +328,17 @@ async def main(mode="hybrid", payload_mode="compact"):
 
             while True:
 
-                question = input("\nYou: ").strip()
-
-                if not question:
+                raw_question = input("\nYou: ")
+                if not raw_question.strip(" \t\r\n") and len(raw_question) <= MAX_INPUT_CHARS:
                     continue
 
+                # Check raw text before trimming, commands, routing or memory.
+                decision = screen_authenticated_input(session, raw_question)
+                if not decision.allowed:
+                    print(BLOCKED_MESSAGE)
+                    continue
+                question = raw_question.strip()
                 command = question.lower()
-
-                # Revalidate before revealing session context or making API calls.
-                session.require_active()
 
                 # Exit application
                 if command in ("/exit", "exit", "quit"):
@@ -387,10 +390,6 @@ async def main(mode="hybrid", payload_mode="compact"):
                     print("\nSession budget reached.")
                     print("Further API requests are disabled.")
 
-                    continue
-
-                if len(question) > 4000:
-                    print("Please shorten your question.")
                     continue
 
                 # ==========================================

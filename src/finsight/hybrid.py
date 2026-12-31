@@ -2,6 +2,7 @@
 import json
 from time import perf_counter
 
+from finsight.input_guard import require_safe_user_messages
 from finsight.route_executor import execute_question
 
 MODES = ("hybrid", "llm-only")
@@ -40,6 +41,9 @@ async def execute_turn(messages, call_tool, run_llm, tracker, *,
     if (not messages or messages[-1].get("role") != "user" or
             not isinstance(messages[-1].get("content"), str)):
         raise ValueError("A final user message is required.")
+    # Also screen direct callers (including the live evaluator) before routing,
+    # calling the model, or updating costs. No trusted identity is accepted here.
+    require_safe_user_messages(messages)
     if tracker.budget_exceeded:
         raise RuntimeError("Soft session budget reached.")
 

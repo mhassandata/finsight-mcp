@@ -10,6 +10,7 @@ import os
 import re
 
 from finsight.data_entitlement import resolve_entitlement, require_nano_scope
+from finsight.input_guard import BLOCKED_MESSAGE, MAX_INPUT_CHARS, screen_authenticated_input
 from finsight.identity import AuthenticationError
 from finsight.rbac import AuthorizationError, DENIED
 
@@ -98,10 +99,17 @@ async def run_scoped_session(session, root):
         print("Commands: /risk, /whoami, /tools, /exit")
         while True:
             try:
-                question = input("\nYou: ").strip()
+                raw_question = input("\nYou: ")
             except (EOFError, KeyboardInterrupt):
                 break
-            session.require_active()
+            if not raw_question.strip(" \t\r\n") and len(raw_question) <= MAX_INPUT_CHARS:
+                continue
+            # Same input policy as the full-portfolio CLI, before tool calls.
+            decision = screen_authenticated_input(session, raw_question)
+            if not decision.allowed:
+                print(BLOCKED_MESSAGE)
+                continue
+            question = raw_question.strip()
             command = question.casefold()
             if command in ("/exit", "exit", "quit"):
                 break
