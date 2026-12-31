@@ -27,6 +27,7 @@ from finsight.security_session import prompt_authenticated_session, authorized_s
 from finsight.usage import UsageTracker
 from finsight.conversation_context import ConversationContext
 from finsight.hybrid import MODES, execute_turn
+from finsight.trust_boundary import TRUST_INSTRUCTIONS, trusted_tool_scope, trust_server_class
 from finsight.payload import (
     PAYLOAD_MODES, llm_payload_scope, payload_server_class, summarize_payload,
 )
@@ -48,7 +49,7 @@ set_tracing_disabled(True)
 # ==========================================
 
 
-AGENT_INSTRUCTIONS = """
+AGENT_INSTRUCTIONS = TRUST_INSTRUCTIONS + """
 You are FinSight AI, a financial intelligence assistant for digital
 lending, portfolio management, risk and historical analytics.
 
@@ -289,7 +290,7 @@ async def main(mode="hybrid", payload_mode="compact"):
     # MCP CLIENT CONNECTION
     # ==========================================
 
-    server_class = authorized_server_class(payload_server_class(MCPServerStdio), session)
+    server_class = authorized_server_class(payload_server_class(trust_server_class(MCPServerStdio, session)), session)
     async with server_class(
         name="FinSight MCP Server",
         params=session.stdio_params(PROJECT_ROOT),
@@ -425,7 +426,7 @@ async def main(mode="hybrid", payload_mode="compact"):
 
                 async def run_llm(context):
                     session.require_active()
-                    with llm_payload_scope(payload_mode, payload_records):
+                    with trusted_tool_scope(session), llm_payload_scope(payload_mode, payload_records):
                         return await Runner.run(agent, context, max_turns=8)
 
                 try:

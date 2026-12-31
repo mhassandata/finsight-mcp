@@ -12,6 +12,7 @@ from pathlib import Path
 
 from finsight.security_session import prompt_authenticated_session, authorized_server_class
 from finsight.input_guard import InputRejected, screen_authenticated_input
+from finsight.trust_boundary import trusted_tool_scope, trust_server_class
 
 from finsight.evaluation import DEFAULT_CASES, evaluate_case, load_cases
 from finsight.hybrid import MODES, execute_turn, extract_tool_calls
@@ -177,7 +178,7 @@ async def run_live(args):
 
     profiler = ToolProfiler() if args.profile else None
     server_class = profiled_server_class(MCPServerStdio, profiler) if profiler is not None else MCPServerStdio
-    server_class = authorized_server_class(payload_server_class(server_class), session)
+    server_class = authorized_server_class(payload_server_class(trust_server_class(server_class, session)), session)
     async with server_class(name="FinSight MCP Server", params=session.stdio_params(PROJECT_ROOT),
                             cache_tools_list=True, client_session_timeout_seconds=30) as server:
         tools = await server.list_tools()
@@ -192,7 +193,7 @@ async def run_live(args):
 
             async def run_llm(context):
                 session.require_active()
-                with llm_payload_scope(payload_mode, payload_records):
+                with trusted_tool_scope(session), llm_payload_scope(payload_mode, payload_records):
                     return await Runner.run(agent, context, max_turns=8)
 
             observed = await execute_turn(
@@ -215,6 +216,10 @@ async def run_live(args):
               "summary": summarize(rows), "cases": rows}
     report["authentication_mode"] = "local_generated_bearer_v1"
     report["authorization_policy"] = {"version": authorized.policy_version, "role": authorized.role}
+    report["trust_boundary_sha256"] = {
+        name: hashlib.sha256((PROJECT_ROOT / "src" / "finsight" / name).read_bytes()).hexdigest()
+        for name in ("trust_boundary.py", "tool_response_guard.py")
+    }
     report["input_guard_sha256"] = hashlib.sha256(
         (PROJECT_ROOT / "src" / "finsight" / "input_guard.py").read_bytes()
     ).hexdigest()
