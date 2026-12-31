@@ -21,6 +21,9 @@ if __name__ == "__main__":
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from finsight.tool_contracts import (
+    INVALID_ARGUMENTS, InvalidToolArguments, guard_tool_arguments,
+)
 
 
 # ==========================================
@@ -29,7 +32,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 def authenticated_tool(function):
     """Preserve security enforcement and expose safe MCP errors."""
-    guarded = _authenticated_tool(function)
+    guarded = _authenticated_tool(guard_tool_arguments(function))
 
     @wraps(guarded)
     def exposed(*args, **kwargs):
@@ -37,6 +40,8 @@ def authenticated_tool(function):
             return guarded(*args, **kwargs)
         except (AuthenticationError, AuthorizationError):
             raise ToolError(DENIED) from None
+        except InvalidToolArguments:
+            raise ToolError(INVALID_ARGUMENTS) from None
         except Exception:
             # The guarded lifecycle records only a fixed failure code.
             # Never expose raw database/driver exceptions to the MCP host.
