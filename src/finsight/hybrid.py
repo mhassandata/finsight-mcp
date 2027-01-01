@@ -3,6 +3,7 @@ import json
 from time import perf_counter
 
 from finsight.input_guard import require_safe_user_messages
+from finsight.output_guard import release_observed, require_safe_output
 from finsight.trust_boundary import require_conversation_roles
 from finsight.route_executor import execute_question
 
@@ -30,7 +31,8 @@ def extract_tool_calls(result):
 
 
 async def execute_turn(messages, call_tool, run_llm, tracker, *,
-                       mode="hybrid", profiler=None, conversation_context=None):
+                       mode="hybrid", profiler=None, conversation_context=None,
+                       output_session=None, private_instructions=None):
     """Return actual answer, execution path, tool calls and usage for one turn.
 
     Only unhandled, pre-execution routes may fall back. A deterministic MCP
@@ -46,6 +48,10 @@ async def execute_turn(messages, call_tool, run_llm, tracker, *,
     # calling the model, or updating costs. No trusted identity is accepted here.
     require_conversation_roles(messages)
     require_safe_user_messages(messages)
+    for message in messages[:-1]:
+        if message["role"] == "assistant":
+            require_safe_output(message["content"], output_session,
+                                private_instructions=private_instructions)
     if tracker.budget_exceeded:
         raise RuntimeError("Soft session budget reached.")
 
@@ -84,7 +90,7 @@ async def execute_turn(messages, call_tool, run_llm, tracker, *,
                 observed["mcp_profile"] = profiler.snapshot()
                 observed["route_mcp_profile"] = route["mcp_profile"]
             observed["latency_seconds"] = round(perf_counter() - started, 6)
-            return observed
+            return release_observed(observed, output_session, private_instructions=private_instructions)
         if route["tool_calls"]:
             raise RuntimeError("A route with tool calls cannot fall back.")
         execution_mode = "llm_fallback"
@@ -96,7 +102,7 @@ async def execute_turn(messages, call_tool, run_llm, tracker, *,
     usage = result.context_wrapper.usage
     cost = tracker.record(usage)
     observed = {
-        "answer": str(result.final_output),
+        "answer": result.final_output,
         "tool_calls": extract_tool_calls(result),
         "api_requests": usage.requests, "input_tokens": usage.input_tokens,
         "output_tokens": usage.output_tokens, "total_tokens": usage.total_tokens,
@@ -113,4 +119,4 @@ async def execute_turn(messages, call_tool, run_llm, tracker, *,
     if profiler is not None:
         observed["mcp_profile"] = profiler.snapshot()
     observed["latency_seconds"] = round(perf_counter() - started, 6)
-    return observed
+    return release_observed(observed, output_session, private_instructions=private_instructions)

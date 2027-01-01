@@ -20,6 +20,7 @@ from agents import (
 from agents.mcp import MCPServerStdio
 
 from finsight.input_guard import BLOCKED_MESSAGE, MAX_INPUT_CHARS, screen_authenticated_input
+from finsight.output_guard import OUTPUT_INSTRUCTIONS
 from finsight.identity import AUTH_FAILURE, AuthenticationError
 from finsight.rbac import AuthorizationError
 from finsight.security_session import prompt_authenticated_session, authorized_server_class
@@ -49,7 +50,7 @@ set_tracing_disabled(True)
 # ==========================================
 
 
-AGENT_INSTRUCTIONS = TRUST_INSTRUCTIONS + """
+AGENT_INSTRUCTIONS = TRUST_INSTRUCTIONS + OUTPUT_INSTRUCTIONS + """
 You are FinSight AI, a financial intelligence assistant for digital
 lending, portfolio management, risk and historical analytics.
 
@@ -432,7 +433,8 @@ async def main(mode="hybrid", payload_mode="compact"):
                 try:
                     observed = await execute_turn(
                         messages, server.call_tool, run_llm, tracker, mode=mode,
-                        conversation_context=conversation_context,
+                        conversation_context=conversation_context, output_session=session,
+                        private_instructions=AGENT_INSTRUCTIONS,
                     )
                     session.require_active()
 
@@ -458,7 +460,11 @@ async def main(mode="hybrid", payload_mode="compact"):
                 answer = observed["answer"]
                 # Successful answers, clarifications and unavailable-data responses
                 # carry conversation context. Contract/transport errors do not.
-                if observed["execution_status"] != "error":
+                if observed.get("output_security") == "blocked":
+                    # Do not retain a blocked question-answer turn or allow
+                    # an inherited period/metric from preceding conversation.
+                    history.clear()
+                elif observed["execution_status"] != "error":
                     history.append((question, answer))
                 request_cost = Decimal(observed["estimated_cost_usd"])
                 called_tools = [call["name"] for call in observed["tool_calls"]]
@@ -480,6 +486,7 @@ async def main(mode="hybrid", payload_mode="compact"):
 
                 print(f"Execution path: {observed['execution_mode']}")
                 print(f"Result status : {observed['execution_status']}")
+                print(f"Output check  : {observed['output_security']}")
                 print(
                     "MCP tool calls:",
                     " -> ".join(called_tools)

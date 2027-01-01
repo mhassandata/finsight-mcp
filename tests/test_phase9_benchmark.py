@@ -49,9 +49,17 @@ async def fixture_pair():
     usage=tracker()
     async def fallback(messages):
         c=by_question[messages[-1]["content"]]
+        # Golden required_tools are partial expectations, not real SDK calls.
+        # The unsupported-revenue case is the sole expected LLM fallback.
+        calls = deepcopy(c["required_tools"])
+        for call in calls:
+            if call["name"] == "resolve_business_term":
+                if "term" not in call["arguments"]:
+                    assert c["id"] == "E10", "Add explicit fixture term for new fallback case."
+                    call["arguments"]["term"] = "accounting revenue"
         return SimpleNamespace(final_output=c["reference_answer"],new_items=[
-            SimpleNamespace(type="tool_call_item",raw_item=deepcopy(call))
-            for call in c["required_tools"]],
+            SimpleNamespace(type="tool_call_item",raw_item=call)
+            for call in calls],
             context_wrapper=SimpleNamespace(usage=SimpleNamespace(requests=3,
                 input_tokens=100,output_tokens=20,total_tokens=120,
                 input_tokens_details=SimpleNamespace(cached_tokens=0))))

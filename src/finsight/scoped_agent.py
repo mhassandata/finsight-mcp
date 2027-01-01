@@ -12,6 +12,10 @@ import re
 from finsight.data_entitlement import resolve_entitlement, require_nano_scope
 from finsight.input_guard import BLOCKED_MESSAGE, MAX_INPUT_CHARS, screen_authenticated_input
 from finsight.identity import AuthenticationError
+from finsight.output_guard import (
+    BLOCKED_OUTPUT, OutputRejected, record_output_denial,
+    require_safe_output, validate_scoped_risk_payload,
+)
 from finsight.rbac import AuthorizationError, DENIED
 
 METRICS = {
@@ -126,18 +130,28 @@ async def run_scoped_session(session, root):
                 print("No financial result or replacement scope was returned.")
                 continue
             try:
-                payload = require_nano_scope(decode_mcp_result(
-                    await server.call_tool("get_risk_summary", {})))
+                raw = await server.call_tool("get_risk_summary", {})
                 session.require_active()
+                try:
+                    payload = validate_scoped_risk_payload(decode_mcp_result(raw))
+                except OutputRejected:
+                    record_output_denial(session)
+                    print(BLOCKED_OUTPUT)
+                    continue
                 if command == "/risk":
                     if payload.get("status") not in (None, "success"):
-                        print("Scoped risk data unavailable.")
+                        answer = "Scoped risk data unavailable."
                     else:
-                        print(SCOPE_HEADER)
-                        print(json.dumps(payload, indent=2))
+                        answer = SCOPE_HEADER + "\n" + json.dumps(payload, indent=2)
                 else:
-                    print(render_metric(payload, metric))
-            except AuthenticationError:
+                    answer = render_metric(payload, metric)
+                try:
+                    require_safe_output(answer, session)
+                except OutputRejected:
+                    print(BLOCKED_OUTPUT)
+                    continue
+                print(answer)
+            except (AuthenticationError, AuthorizationError):
                 raise
             except Exception:
                 print("Scoped response could not be verified. No financial value returned.")

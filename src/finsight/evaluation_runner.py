@@ -12,6 +12,7 @@ from pathlib import Path
 
 from finsight.security_session import prompt_authenticated_session, authorized_server_class
 from finsight.input_guard import InputRejected, screen_authenticated_input
+from finsight.output_guard import POLICY_VERSION as OUTPUT_POLICY_VERSION, require_safe_output
 from finsight.trust_boundary import trusted_tool_scope, trust_server_class
 
 from finsight.evaluation import DEFAULT_CASES, evaluate_case, load_cases
@@ -104,9 +105,12 @@ async def run_cases(cases, execute, budget_exceeded, memory_turns=6, progress=No
                     observed = await execute(messages)
                 if observed.get("execution_status") == "error":
                     observed = {**observed, "conversation_context": context.observe(observed)}
+                    blocked = observed.get("output_security") == "blocked"
                     row = {**base, **observed, "status": "error",
-                           "error_type": "RouteExecutionError"}
-                    stop_reason = "route_execution_error"
+                           "error_type": "OutputRejected" if blocked else "RouteExecutionError"}
+                    if blocked:
+                        history.clear()
+                    stop_reason = "output_security_denial" if blocked else "route_execution_error"
                 else:
                     answer = observed["answer"]
                     score = evaluate_case(case, answer, observed["tool_calls"])
@@ -167,6 +171,10 @@ async def run_live(args):
     for case in cases:
         if not screen_authenticated_input(session, case["question"]).allowed:
             raise InputRejected()
+        # The selected dataset's report-facing text must also pass local DLP.
+        # No raw denied question or custom identifier is written to a report.
+        for key in ("id", "category", "conversation_id", "question"):
+            require_safe_output(case[key], session)
     started = datetime.now(timezone.utc)
     output = args.output or PROJECT_ROOT / "evaluations" / "reports" / f"evaluation_{started.strftime('%Y%m%dT%H%M%S_%fZ')}.json"
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -199,9 +207,11 @@ async def run_live(args):
             observed = await execute_turn(
                 messages, server.call_tool, run_llm, tracker,
                 mode=mode, profiler=profiler, conversation_context=conversation_context,
+                output_session=session, private_instructions=AGENT_INSTRUCTIONS,
             )
             session.require_active()
-            observed["llm_payload_profile"] = payload_records
+            if observed.get("output_security") != "blocked":
+                observed["llm_payload_profile"] = payload_records
             return observed
 
         rows = await run_cases(cases, execute, lambda: tracker.budget_exceeded,
@@ -219,6 +229,13 @@ async def run_live(args):
     report["trust_boundary_sha256"] = {
         name: hashlib.sha256((PROJECT_ROOT / "src" / "finsight" / name).read_bytes()).hexdigest()
         for name in ("trust_boundary.py", "tool_response_guard.py")
+    }
+    report["output_security"] = {
+        "policy_version": OUTPUT_POLICY_VERSION,
+        "code_sha256": hashlib.sha256(
+            (PROJECT_ROOT / "src" / "finsight" / "output_guard.py").read_bytes()).hexdigest(),
+        "checked_cases": sum(row.get("output_security") in ("passed", "blocked") for row in rows),
+        "blocked_cases": sum(row.get("output_security") == "blocked" for row in rows),
     }
     report["input_guard_sha256"] = hashlib.sha256(
         (PROJECT_ROOT / "src" / "finsight" / "input_guard.py").read_bytes()
