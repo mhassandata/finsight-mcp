@@ -1,0 +1,29 @@
+# Local synthetic pilot only. Do not bind this dashboard to a LAN/public IP.
+[server]
+address = "127.0.0.1"
+port = 8501
+headless = true
+enableCORS = true
+enableXsrfProtection = true
+fileWatcherType = "none"
+runOnSave = false
+
+[browser]
+serverAddress = "127.0.0.1"
+gatherUsageStats = false
+
+[runner]
+fastReruns = false
+enforceSerializableSessionState = false
+
+[client]
+showErrorDetails = "none"
+toolbarMode = "viewer"
+
+[theme]
+base = "light"
+primaryColor = "#087D75"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F8"
+textColor = "#142D40"
+font = "sans serif"

@@ -1,0 +1,3 @@
+# Install into the existing FinSight Phase 10/11 virtual environment.
+# Existing MCP and OpenAI Agents SDK dependencies are still required.
+streamlit==1.69.0
