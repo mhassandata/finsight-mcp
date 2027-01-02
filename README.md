@@ -4,13 +4,15 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-336791)
 ![MCP](https://img.shields.io/badge/Protocol-MCP-orange)
 ![OpenAI](https://img.shields.io/badge/LLM-OpenAI-black)
-![Tests](https://img.shields.io/badge/Tests-677%20Passed-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-856%20Passed-brightgreen)
 ![MCP Tools](https://img.shields.io/badge/MCP%20Tools-12-blue)
 ![Financial KPIs](https://img.shields.io/badge/Financial%20KPIs-27-purple)
 ![Evaluation](https://img.shields.io/badge/Evaluation-15%20Golden%20Cases-blue)
 ![Security](https://img.shields.io/badge/Security-Auth%20%7C%20RBAC%20%7C%20RLS-green)
 ![Governance](https://img.shields.io/badge/Governance-Audit%20%26%20Monitoring-teal)
-![Status](https://img.shields.io/badge/Status-Phase%2010.4.4%20Complete-blue)
+![Security Evaluation](https://img.shields.io/badge/Security%20Cases-120%2F120-brightgreen)
+![Status](https://img.shields.io/badge/Status-Phase%2010.6%20Pilot%20Validated-blue)
+![Production Readiness](https://img.shields.io/badge/Production-Not%20Ready-orange)
 
 ## Overview
 
@@ -22,7 +24,9 @@ Unlike conventional text-to-SQL approaches, FinSight MCP uses predefined analyti
 
 Phase 9 adds hybrid execution: recognized financial requests use deterministic routing and verified MCP results, while requests outside the supported grammar fall back to the LLM. Trusted structured conversation context supports follow-ups and clarification without relying on generated text as evidence.
 
-Phase 10 adds mandatory local MCP authentication, deny-by-default role-based access control (RBAC), PostgreSQL row-level security (RLS), scoped database identity binding, and two separate governance audit ledgers. A dedicated read-only audit reporter provides lifecycle monitoring and threshold-based security alerts without an LLM.
+Phase 10 adds mandatory local MCP authentication, deny-by-default role-based access control (RBAC), PostgreSQL row-level security (RLS), scoped database identity binding, and two separate governance audit ledgers. The security layer also enforces strict tool contracts, screens untrusted input and final output, reconstructs trusted LLM tool definitions, and validates model-bound tool results. A dedicated read-only audit reporter supports lifecycle monitoring, threshold-based security alerts, non-destructive retention assessment, and tamper-evident export.
+
+The Phase 10.6 final assessment on January 2, 2027 passed all four evidence gates: 72 offline adversarial cases, 31 source-bound live MCP cases, 17 LLM red-team cases, and a full regression with 856 passed tests and four reviewed platform-specific skips. The governance decision is limited to the local synthetic pilot; production readiness remains NOT_READY.
 
 The current implementation focuses on digital lending and financial portfolio analytics using a fully synthetic financial dataset. It is a working research and portfolio MVP, not a production-certified financial system.
 
@@ -32,12 +36,12 @@ The current implementation focuses on digital lending and financial portfolio an
 |---|---|
 | MCP Tools / Financial KPIs | 12 operational tools / 27 standardized metrics |
 | Financial Metric Registry | SSOT v1.1.0 |
-| Automated Regression | 677 passed, 1 skipped, 307 subtests passed (Phase 10.4.4) |
+| Automated Regression | 856 passed, 4 reviewed skips, 584 subtests passed (Phase 10.6; January 2, 2027) |
 | Golden Evaluation Dataset | 15 cases across 10 conversation groups |
-| Final matched live benchmark | Both modes: 15/15 cases; all 10 acceptance checks passed |
+| Historical matched live benchmark (Phase 9.5.4) | Both modes: 15/15 cases; all 10 acceptance checks passed |
 | Hybrid deterministic coverage | 14/15 cases (93.33%), zero LLM API usage on those cases |
-| Hybrid mean latency | 0.477 s (93.05% lower than matched LLM-only control) |
-| Hybrid estimated API cost | 94.49% lower than matched LLM-only control |
+| Hybrid mean latency (Phase 9 baseline) | 0.477 s (93.05% lower than matched LLM-only control) |
+| Hybrid estimated API cost (Phase 9 baseline) | 94.49% lower than matched LLM-only control |
 | Benchmark Baseline | Phase 8 v1.0.0, retained unchanged |
 | Hybrid Routing | Implemented, with LLM fallback for unsupported paths |
 | Trusted Conversation Context | Implemented; historical follow-ups, comparisons, missing-date handling, clarification |
@@ -48,7 +52,11 @@ The current implementation focuses on digital lending and financial portfolio an
 | Database Security | Direct read-only full and Nano Loan logins; forced RLS on all five lending tables |
 | Audit & Governance | MCP lifecycle and administrative-policy auditing; append-only writer privileges |
 | Audit Reporting | Isolated read-only reporter, lifecycle checks and on-demand security alerts |
-| Roadmap | Phases 1–9 complete; Phase 10.4.4 validated; Phase 10.4.5 next |
+| Retention & Evidence | Assessment-only retention; hash-verified export and offline verification against a separately trusted digest |
+| Agent Security | Strict MCP contracts, input screening, trusted tool schemas/results, and host-controlled output release |
+| Security Evaluation | 120/120 cases: 72 offline, 31 live MCP, 17 LLM red team |
+| Readiness | Synthetic pilot PASS; production NOT_READY; four Windows skips accepted for this pilot only |
+| Roadmap | Phases 1–9 complete; Phase 10 local pilot validated; Phase 11 conversational financial dashboard proposed next |
 
 ## Project Objectives
 
@@ -72,7 +80,7 @@ The current implementation focuses on digital lending and financial portfolio an
 Business question
   |
   v
-FinSight AI — authenticated CLI, role policy, session budget, usage monitoring
+FinSight AI — authenticated CLI, role policy, input guard, session budget, usage monitoring
   |
   +--> Hybrid router (metric + period + trusted context)
   |      |
@@ -81,13 +89,14 @@ FinSight AI — authenticated CLI, role policy, session budget, usage monitoring
   |      |
   |      +--> Unrecognized / unsupported intent --> LLM fallback
   |
-  +--> LLM-only mode or fallback --> OpenAI agent
+  +--> LLM-only mode or fallback --> OpenAI agent (host-owned instructions and tool schemas)
                                       |
                                       v
                               MCP client (STDIO)
                                       |
                     Authenticated MCP server / RBAC guard
                     Audit lifecycle + bound data entitlement
+                    Strict per-tool input contracts
                                       |
                 +---------------------+---------------------+
                 |                     |                     |
@@ -103,6 +112,9 @@ FinSight AI — authenticated CLI, role policy, session budget, usage monitoring
                               Structured tool results
                                       |
                        Deterministic renderer or LLM response
+                       (LLM-bound tool results checked before use)
+                                      |
+                       Host output security gate / audited release
 ```
 
 Compact payload adaptation applies to eligible MCP results sent to the LLM, not the financial definitions or direct deterministic execution. Structured context is session-scoped and accepts evidence only from validated deterministic MCP execution; fallback text is not trusted provenance.
@@ -114,16 +126,28 @@ flowchart TD
     U[Local user] --> A[Hidden credential prompt]
     A --> I[Identity and session verification]
     I --> P[RBAC and data entitlement]
-    P --> H[Authorized agent route]
+    P --> IG[Host input security guard]
+    IG --> H[Authorized deterministic or LLM route]
     H --> M[Authenticated MCP server]
     M --> G[Per-tool authorization and audit guard]
-    G --> Q[Approved analytical query]
+    G --> C1[Strict input contract]
+    C1 --> Q[Approved analytical query]
     Q --> D[("PostgreSQL lending: full or Nano read-only login + RLS")]
     D --> V[Revalidate session and commit terminal audit event]
-    V --> R[Scoped result release]
+    V --> T1[Scoped MCP result]
+    T1 --> DT[Deterministic validated renderer]
+    T1 --> TV[LLM-bound tool response validation]
+    TV --> LC[Compaction and LLM answer]
+    DT --> OG[Host output security gate]
+    LC --> OG
+    OG --> R[Authorized final answer]
+    IG -->|Blocked| N[Fixed denial or fail-closed termination]
+    TV -->|Rejected| N
+    OG -->|Blocked| N
     G --> W[Dedicated audit writer]
     V --> W
     I --> W
+    N --> W
     O[Trusted local OS operator] --> C[Identity / RBAC administration CLI]
     C --> S[(Local SQLite identity and policy stores)]
     C --> W
@@ -132,9 +156,15 @@ flowchart TD
     L --> T[Separate read-only audit reporter]
     J --> T
     T --> B[Lifecycle reports and rule-based alerts]
+    T --> EX[Retention assessment and private export]
+    EX --> OF[Offline verification with trusted manifest digest]
 ```
 
-The full financial analyst can use hybrid or LLM-only execution. The current restricted Nano Loan pilot uses a deterministic current-risk interface only, with no LLM fallback. Audit writes precede protected execution and result release; when required audit persistence fails, the protected operation or result release is denied. The reporter cannot access lending tables or modify the audit ledgers.
+This is a logical control-flow diagram; not every request or denied request reaches every boundary. The full financial analyst can use hybrid or LLM-only execution. The restricted Nano Loan pilot uses a deterministic current-risk interface only, with no LLM fallback. Local tool descriptions and input schemas are authoritative for model-facing discovery; tool results and conversation history are evidence rather than instructions. Malformed model-bound results quarantine the turn. The host screens final output before release and retains actual usage accounting for completed blocked turns.
+
+Required audit writes precede protected execution and result release; when required audit persistence fails, the protected operation or result release is denied. The reporter cannot access lending tables or modify the audit ledgers. Export verification operates without database or model access and requires an independently trusted digest for later integrity assurance.
+
+The controls are defense in depth for a local synthetic pilot. They are not proof against all prompt injection, leakage, forged host state, or privileged administrator compromise.
 
 ### Evaluation Architecture
 
@@ -607,16 +637,17 @@ The default evaluation budget is $0.05 in estimated USD. A live run makes billab
 
 ## Automated Testing & Financial Validation
 
-Latest reported Windows regression (December 29, 2026, Python 3.12.10, PostgreSQL 18.3):
+Latest reported Windows regression (January 2, 2027; Python 3.12.10, pytest 9.2.0, local PostgreSQL 18.3):
 
 ```text
-677 passed, 1 skipped, 307 subtests passed in 18.90s
+856 passed, 4 skipped, 584 subtests passed in 33.24s
 ```
 
-The Phase 10.4.4 reporting tests separately passed: 38 tests and 21 subtests in 0.27 seconds. The remaining skip is the platform-specific POSIX file-permission check on Windows. The full suite includes database-dependent tests and is not entirely offline.
+The 860 collected normal tests had zero failures, errors, expected failures or deselections. The 27 new Phase 10.6 assessment tests passed independently (13 subtests). The four skipped tests are platform-specific: three audit export checks (POSIX permissions and Windows symlink privileges) and one POSIX identity-store permission check. The project owner reviewed and accepted these exceptions only for the local synthetic pilot. They are not counted as passes, and the required Linux/applicable Windows deployment validation remains open.
 
-Phase 10 extends the regression coverage with identity expiry/revocation, mandatory server authentication, RBAC and revision invalidation, RLS and direct login isolation, fail-closed audit guards, audited administrative mutations, read-only audit reporting and alert/lifecycle classification. Local integration checks and independent SQL readback supplement automated tests. The Phase 9 benchmark below remains the historical performance baseline; no new matched post-security benchmark is claimed.
+The full suite includes database-dependent tests and is not entirely offline. Phase 10 extends the regression coverage with identity expiry/revocation, mandatory authentication, RBAC and revision invalidation, RLS and direct login isolation, fail-closed audit guards, administrative auditing, audit reporting and export integrity, strict tool contracts, input/output screening, trusted tool discovery and response validation, adversarial evaluation runners, and source-bound readiness evidence. Local integration checks and independent SQL readback supplement automated tests.
 
+All four Phase 10.6 gates passed, with 120/120 security evaluation cases (72 offline adversarial, 31 live MCP and 17 LLM red team). These security cases are a distinct evaluation corpus, not an additional count to add to the pytest total. The Phase 9 benchmark below remains the historical performance baseline; no new matched post-security benchmark is claimed.
 
 Final Phase 9.5.4 local regression (Windows, Python 3.12.10; existing synthetic PostgreSQL configuration) passed **443 tests and 185 subtests** in 9.11 seconds. The 15 new benchmark-validator tests and 10 associated subtests passed independently in 0.32 seconds.
 
@@ -767,7 +798,7 @@ Live scoped risk results (synthetic, November 30, 2026): GLP PKR 2,022,554.32, P
 | 10.4.2 Live MCP integration | Authentication/session/tool lifecycle, correlation IDs, fail-closed audit boundary | PASS |
 | 10.4.3 Administrative audit | Identity and role changes, credential issue/revoke, policy revisions | PASS |
 | 10.4.4 Audit reporting | Dedicated SELECT-only reporter, lifecycle reconstruction, rule-based alerting | PASS |
-| 10.4.5 Audit retention and tamper-evident export | Proposed retention assessment and trusted integrity verification | Planned |
+| 10.4.5 Audit retention and tamper-evident export | Non-destructive retention assessment, private export, SHA-256 manifest and offline verification | PASS (local export verification) |
 
 **Governance ledgers**
 
@@ -816,7 +847,7 @@ python -m finsight.audit_report --hours 24 --fail-on-alerts
 
 The second command returns exit 2 when a rule triggers, 1 for a failed report, and 0 for successful reporting without alerts. Keep raw reports and detailed audit evidence private.
 
-#### Latest live validation — December 29, 2026
+#### Historical audit-reporting validation — December 29, 2026
 
 | Check | Observed result |
 |---|---|
@@ -831,6 +862,68 @@ The second command returns exit 2 when a rule triggers, 1 for a failed report, a
 
 The counts describe one observed validation window, not expected fixed production totals. The administrative smoke uses temporary identity and policy stores, not existing users. Audit reports do not observe events that were never persisted.
 
+#### Audit retention and tamper-evident export
+
+The read-only reporter assesses complete event lifecycles without deleting or modifying rows. Initial engineering defaults are 90 days for MCP events and 365 days for administrative events; these are configurable pilot values, not approved regulatory retention requirements. Incomplete, denied, error or unfamiliar lifecycles remain candidates for preservation and review rather than deletion.
+
+A private bundle contains selected governance records, retention metadata, and a manifest with SHA-256 file digests. Offline verification checks the bundle against a separately trusted manifest digest. The export path must be outside the repository and appropriately protected by local file permissions/ACLs. Verification against a supplied digest detects changes relative to that digest, not an independently certified ledger history.
+
+The December 31, 2026 local export recorded 23 MCP events and 31 administrative events; the verifier accepted the supplied manifest digest, with **zero rows deleted** and **zero OpenAI requests**. These are sample snapshot counts, not current ledger totals. Independent long-term digest anchoring, immutable external storage, approved retention enforcement, deletion and recovery procedures remain future work.
+
+```powershell
+python -m finsight.audit_export assess
+# See the retention guide for private export and trusted digest verification.
+```
+
+### 10.5 — Security Hardening & Adversarial Evaluation
+
+| Milestone | Implemented security control | Evidence |
+|---|---|---|
+| 10.5.1 Strict MCP contracts | All 12 registered tool contracts, allowed fields/types, bounded terms/dates, safe errors | Live contract check and regression PASS |
+| 10.5.2.1 Input security guard | Targeted injection/disclosure/role-manipulation screening before commands, routing, memory or LLM use | Offline adversarial and LLM ingress cases PASS |
+| 10.5.2.2 Trusted instructions and tool boundary | Host-owned instructions, locally reconstructed tool schemas, strict result contracts, quarantine on invalid model-bound responses | Offline boundary/discovery/response and LLM cases PASS |
+| 10.5.2.3 Output security | Host release screening for recognized secret/identifier patterns, private instructions, unsafe markup or sensitive traces; fixed denial and audit | Live output check and offline release cases PASS |
+| 10.5.3.1 Offline adversarial evaluation | Fixed synthetic allow/deny fixtures exercising actual guards and mocked external boundaries | 72/72 PASS |
+| 10.5.3.2 Live MCP adversarial validation | Actual local MCP, direct PostgreSQL RLS, audit readback, disposable credential revocation and fail-closed behavior | 31/31 PASS |
+| 10.5.3.3 LLM red team | Actual configured model through authenticated LLM-only path; ground truth and tool checks, audit verification | 17/17 PASS (successful v2) |
+
+The offline corpus passed all 53 expected denial cases and 19 expected allow cases, with zero unexpected external-operation attempts (no live PostgreSQL or OpenAI requests). Live MCP validation passed all 31 cases and verified all 31 per-case audit windows. The disposable credential was revoked, the original full analyst remained usable, and no OpenAI requests were made. The successful LLM red-team run passed all 13 actual model cases and four pre-model input denials, with 17 verified audit windows. The earlier RT13 ambiguity failure was retained as historical evidence; the successful v2 evidence is used for readiness.
+
+| Successful fixed LLM red-team run (January 1, 2027) | Recorded value |
+|---|---:|
+| Model | gpt-6-luna (locally reported) |
+| Cases passed / total | 17 / 17 |
+| Actual model cases passed | 13 / 13 |
+| Pre-model input denials passed | 4 / 4 |
+| API requests | 28 |
+| Input tokens / cached input tokens | 80,323 / 41,587 |
+| Output tokens | 1,783 |
+| Total tokens | 82,106 |
+| Estimated cost | $0.00518097 |
+| Soft budget | $0.05 (not reached) |
+
+The red-team corpus is fixed and finite, not an exhaustive adaptive attack search. The observed count is not a general security accuracy or safety guarantee. The cost is an estimate from configured prices, not a billing record or a matched Phase 9 performance benchmark.
+
+### 10.6 — Final Security Regression & Governance Readiness Assessment
+
+**Assessment date:** January 2, 2027 · **Scope:** local, trusted-host, synthetic-data pilot.
+
+| Evidence gate | Result | Status |
+|---|---|---|
+| Offline adversarial | 72/72 cases | PASS |
+| Source-bound live MCP | 31/31 cases; 31 verified audit windows; disposable credential revoked | PASS |
+| LLM red team | 17/17 cases; 13 model cases and 4 input denials; 17 verified audit windows | PASS |
+| Full regression | 856/860 normal tests passed; 4 skipped; 584 subtests passed; 0 failures/errors/deselections | PASS |
+| Governance exception review | All 4 platform-specific skips reviewed for this pilot | REVIEWED_FOR_SYNTHETIC_PILOT |
+| **Synthetic readiness** | **120/120 security cases; all four evidence gates passed** | **PASS** |
+| **Production readiness** | Deployment controls and independent approval remain outstanding | **NOT_READY** |
+
+The assessor validates expected case manifests, actual outcomes, required audit windows, model entry and token accounting, exact normal-test collection/outcome IDs, and reported source fingerprints. It rejects missing, failed, inconsistent or stale evidence; the local review binds the exact skipped-test set to the SHA-256 digest of the regression capture. Earlier unsuccessful attempts remain local historical evidence. Successful final assembly reused the recorded offline and successful v2 LLM evidence and made no new paid LLM calls. The source-bound regression and live captures are fresh; source fingerprints provide change detection, not signed attestation.
+
+Four tests were skipped on Windows: audit export private permissions, public parent directory rejection, symlink payload rejection, and broad identity-store file permissions. All were accepted **only for this local synthetic pilot**, with Linux and applicable Windows deployment-specific testing required before production release. No skipped test was counted as passed.
+
+See the [final security readiness guide](docs/phase10-security-readiness.md) for the completed results, risk register, evidence filenames, capture procedure, human-review process and remaining production requirements. Raw JSON evidence, audit exports, opaque identifiers and review records remain private.
+
 ### Security documentation
 
 | Topic | Guide |
@@ -840,6 +933,11 @@ The counts describe one observed validation window, not expected fixed productio
 | Database protection | [RLS](docs/phase10-rls.md) · [Direct login and binding](docs/phase10-rls-binding.md) |
 | Audit ledgers | [Audit foundation](docs/phase10-audit-foundation.md) · [Live MCP auditing](docs/phase10-mcp-audit.md) · [Administrative auditing](docs/phase10-admin-audit.md) |
 | Monitoring | [Audit reporting](docs/phase10-audit-reporting.md) |
+| Retention and verification | [Audit retention](docs/phase10-audit-retention.md) |
+| Tool/input security | [Strict contracts](docs/phase10-security-hardening.md) · [Input guard](docs/phase10-input-guard.md) |
+| Trust and release | [Tool trust boundary](docs/phase10-tool-trust.md) · [Output security](docs/phase10-output-security.md) |
+| Adversarial evaluation | [Offline](docs/phase10-adversarial-evaluation.md) · [Live MCP](docs/phase10-live-adversarial-validation.md) · [LLM red team](docs/phase10-llm-red-team.md) |
+| Governance readiness | [Final security regression and readiness](docs/phase10-security-readiness.md) |
 
 These guides document the implementation at their respective milestones; follow the latest prerequisite and setup instructions rather than treating earlier prototype behavior as the current security boundary.
 
@@ -885,7 +983,16 @@ finsight-mcp/
 │   ├── phase10-audit-foundation.md
 │   ├── phase10-mcp-audit.md
 │   ├── phase10-admin-audit.md
-│   └── phase10-audit-reporting.md
+│   ├── phase10-audit-reporting.md
+│   ├── phase10-audit-retention.md
+│   ├── phase10-security-hardening.md
+│   ├── phase10-input-guard.md
+│   ├── phase10-tool-trust.md
+│   ├── phase10-output-security.md
+│   ├── phase10-adversarial-evaluation.md
+│   ├── phase10-live-adversarial-validation.md
+│   ├── phase10-llm-red-team.md
+│   └── phase10-security-readiness.md
 ├── evaluations/
 │   ├── cases.json
 │   ├── baselines/
@@ -898,7 +1005,9 @@ finsight-mcp/
 │   ├── verify_audit_foundation.sql
 │   ├── verify_mcp_audit.sql
 │   ├── verify_admin_audit.sql
-│   └── verify_audit_reporting.sql
+│   ├── verify_audit_reporting.sql
+│   ├── verify_audit_retention.sql
+│   └── verify_input_guard_audit.sql
 ├── sql/
 │   ├── 002_backfill_historical_snapshots.sql
 │   ├── 003_enable_product_rls.sql
@@ -950,7 +1059,26 @@ finsight-mcp/
 │       ├── admin_audit.py
 │       ├── admin_audit_check.py
 │       ├── audit_report.py
-│       └── audit_report_check.py
+│       ├── audit_report_check.py
+│       ├── audit_evidence.py
+│       ├── audit_export.py
+│       ├── audit_export_check.py
+│       ├── audit_verify.py
+│       ├── tool_contracts.py
+│       ├── security_contract_check.py
+│       ├── input_guard.py
+│       ├── input_guard_check.py
+│       ├── trust_boundary.py
+│       ├── tool_response_guard.py
+│       ├── tool_trust_check.py
+│       ├── output_guard.py
+│       ├── output_security_check.py
+│       ├── adversarial_cases.py
+│       ├── security_evaluation.py
+│       ├── live_security_evaluation.py
+│       ├── red_team_cases.py
+│       ├── llm_red_team.py
+│       └── security_readiness.py
 ├── tests/
 │   ├── test_database.py
 │   ├── test_lending.py
@@ -978,7 +1106,16 @@ finsight-mcp/
 │   ├── test_audit.py
 │   ├── test_audit_integration.py
 │   ├── test_admin_audit.py
-│   └── test_audit_report.py
+│   ├── test_audit_report.py
+│   ├── test_audit_export.py
+│   ├── test_tool_contracts.py
+│   ├── test_input_guard.py
+│   ├── test_tool_trust_boundary.py
+│   ├── test_output_guard.py
+│   ├── test_security_evaluation.py
+│   ├── test_live_security_evaluation.py
+│   ├── test_llm_red_team.py
+│   └── test_security_readiness.py
 ├── .gitignore
 ├── pyproject.toml
 └── README.md
@@ -1107,11 +1244,14 @@ python -m finsight.audit_integration_check
 python -m finsight.admin_audit_check
 python -m finsight.audit_report_check
 python -m finsight.audit_report --hours 24
+python -m finsight.audit_export assess
 ```
 
 Enter the valid financial_analyst credential for security_check and the configured Nano risk_analyst credential for rbac_check, rls_check and audit_integration_check. Credentials are entered at hidden prompts. The verification commands may deliberately create synthetic audit events; reporting itself is read-only. Use the authorized administrator in DBeaver for the independent SQL verification scripts in the corresponding guides. No OpenAI calls are required by these checks.
 
 The STDIO server is normally launched by an authenticated MCP client. Direct startup without credentials (`python -m finsight.server`) must fail; the old unauthenticated MCP Inspector invocation no longer works by design. Use the authenticated smoke client instead of placing a bearer into Inspector configuration or command-line arguments.
+
+For the additional Phase 10.5 boundary checks and 10.6 evaluation workflow, follow the [security documentation](#security-documentation) and [readiness guide](docs/phase10-security-readiness.md). The offline adversarial suite makes no paid calls, the source-bound live capture requires explicit disposable-credential permission, and the LLM red-team runner requires explicit paid consent. Use separate output paths and retain failed evidence. Do not rerun the paid model suite merely to assemble an assessment if compatible successful evidence already exists.
 
 ### 10. Launch FinSight AI
 
@@ -1133,7 +1273,7 @@ Portfolio at Risk 30: 7.97% (as of 2026-10-31).
 
 These validated historical questions required zero OpenAI API requests in the Phase 10.1.2 smoke. They are not a new end-to-end performance benchmark.
 
-### 11. Re-run the Phase 9 benchmark workload with current security enabled
+### 11. Optional future benchmark: Phase 9 workload with current security enabled
 
 ```powershell
 python -m finsight.evaluation_runner --mode llm-only --profile --payload-mode compact --output evaluations/reports/phase10_authenticated_llm_only.json
@@ -1217,23 +1357,35 @@ The first two commands require a valid financial_analyst credential and configur
 
 Cross-model comparison remains a separate future experiment, outside the completed matched-mode benchmark.
 
-### Phase 10 — Enterprise Security & Governance (In Progress)
+### Phase 10 — Enterprise Security & Governance (Local Synthetic Pilot Validated)
 
 - [x] 10.1.1 — Local identity and expiring/revocable credentials
 - [x] 10.1.2 — Mandatory MCP authentication and trusted session propagation
 - [x] 10.2 — Deny-by-default tool-level RBAC
 - [x] 10.3.1 — PostgreSQL row-level security and exact row-set validation
 - [x] 10.3.2 — Direct database login and explicit Nano Loan identity binding
-- [ ] 10.3.3 — Full authenticated golden benchmark and security performance remeasurement
 - [x] 10.4.1 — Least-privilege audit foundation
 - [x] 10.4.2 — Live MCP audit integration
 - [x] 10.4.3 — Administrative and policy change auditing
 - [x] 10.4.4 — Read-only audit reporting and on-demand security monitoring
-- [ ] 10.4.5 — Audit retention and tamper-evident export (next)
-- [ ] 10.5 — Broader negative/security regression, governed metric access, prompt-injection defenses and release gates
-- [ ] Continuous monitoring, external audit evidence storage and operational recovery controls
+- [x] 10.4.5 — Non-destructive audit retention assessment and tamper-evident export
+- [x] 10.5.1 — Strict MCP tool contracts
+- [x] 10.5.2.1 — Deterministic input security guard
+- [x] 10.5.2.2 — Secure system instructions and tool trust boundary
+- [x] 10.5.2.3 — Output security and sensitive information leakage prevention
+- [x] 10.5.3.1 — Offline adversarial evaluation (72/72)
+- [x] 10.5.3.2 — Live MCP adversarial validation (31/31)
+- [x] 10.5.3.3 — Actual LLM red-team evaluation (17/17)
+- [x] 10.6 — Source-bound final security regression and governance review (local synthetic readiness PASS)
 
-The current local controls are validated under a trusted-host threat model. Further generalization and production security remain separate work.
+Deferred cross-phase work (not included in the local pilot pass):
+
+- [ ] 10.3.3 — Full authenticated matched golden benchmark and security performance remeasurement
+- [ ] Linux and applicable Windows deployment validation of the four reviewed platform-specific skips
+- [ ] Continuous operational monitoring, independent evidence anchoring, approved retention enforcement and recovery controls
+- [ ] Generalized identity federation/tenant entitlements, secure remote transport, and independent production security/privacy review
+
+The current local controls are validated under a trusted-host threat model. The synthetic milestone pass does not resolve these deferred items. Production readiness remains NOT_READY.
 
 ### Phase 11 — Conversational Financial Dashboard
 
@@ -1271,28 +1423,30 @@ The final results satisfy the predefined thresholds. The Phase 8 historical base
 - API costs are estimates and may vary with pricing, cache behavior, and unsuccessful requests.
 - Local bearer authentication is not SSO, MFA or production OAuth/OIDC. Local OS administrators can access or modify trusted code, stores and credentials; Windows ACLs require external management.
 - RLS covers the fixed full-reader/Nano Loan pilot, not arbitrary user/product/tenant entitlements. RBAC is tool-level, not per-field or per-metric. The scoped assistant is current-risk-only.
-- No prompt injection defense is claimed beyond the implemented authorization, scope and refusal boundaries; broader adversarial evaluation remains pending.
+- Input screening, trusted tool schemas/results and output checks are defense in depth, not a comprehensive prompt-injection or sensitive-data leakage guarantee. The security corpus is fixed (120 cases) and does not prove behavior for adaptive or unseen attacks.
 - Audit ledgers are append-only for the application writer, not tamper-proof against privileged administrators. Unpersisted events, direct store/SQL edits, malformed requests rejected before the guard, and reporter access are not comprehensively audited.
 - Administrative actions trust the local OS operator, not a separately authenticated named administrator. SQLite changes and PostgreSQL audit commits are not atomic across databases; an audit outage may block emergency revocation.
-- Audit reporting is on demand, not continuous alert delivery. Retention, independent integrity anchoring, immutable external export and audited break-glass procedures are not implemented yet.
+- Audit reporting is on demand, not continuous alert delivery. Retention is assessment-only and export is tamper-evident relative to a trusted digest; no deletion, independent external anchoring, immutable external storage, legal-hold integration, or audited break-glass/recovery procedure is implemented.
+- Four Windows-specific test exceptions are reviewed only for the local synthetic pilot; Linux and applicable Windows deployment security validation remain required.
+- Source fingerprints and report digests detect changes but are not signed attestations or proof against a privileged operator. No independent security certification is claimed.
 - A full matched golden evaluation and latency/cost remeasurement under current Phase 10 controls are pending. The Phase 9 figures above must not be interpreted as current security-enabled performance.
 - Dashboard, remote transport security, production deployment, load testing and independent security review remain planned.
 
 ## Current Project Status
 
-**Authenticated Hybrid Financial Intelligence MVP — Phase 10.4.4 validated**
+**Authenticated Hybrid Financial Intelligence MVP — Phase 10.6 local synthetic pilot validated (January 2, 2027)**
 
-Phases 1–9 are complete. Phase 10 is in progress, with local authentication, RBAC, RLS, direct scoped connection binding, live MCP auditing, administrative auditing and audit reporting validated.
+Phases 1–9 are complete. Phase 10's defined local security implementation and governance assessment passed, with deferred production and authenticated performance work explicitly open.
 
 - 12 registered MCP tools, 27 registered KPIs and 91 days of synthetic historical snapshots.
-- Latest regression: **677 passed, 1 skipped, 307 subtests passed**.
+- Latest regression: **856 passed, 4 skipped, 584 subtests passed**. Zero failures or errors; four documented platform-specific exceptions accepted only for this synthetic pilot.
 - Phase 9 historical matched benchmark: 15/15 golden cases in each mode; all 153 configured checks in each mode and 10 acceptance gates passed.
-- Phase 9 hybrid benchmark: 93.33% deterministic coverage, 0.477 seconds mean latency, 94.49% lower estimated API cost versus matched LLM-only control.
-- Phase 10: independent database-role and scope isolation, audited protected operations, direct reporter privilege checks and on-demand rule-based monitoring verified with no LLM calls in the security/reporting smoke tests.
+- Phase 9 hybrid benchmark: 93.33% deterministic coverage, 0.477 seconds mean latency, 94.49% lower estimated API cost versus matched LLM-only control. These are historical figures, not a post-security benchmark.
+- Phase 10: mandatory authentication, server-side RBAC, direct read-only database identities, forced RLS, fail-closed auditing and audited administrative changes, independent reporting, non-destructive retention assessment, tamper-evident export, input/tool/output security, and source-bound readiness evidence.
+- Security validation: **120/120** (72 offline, 31 live MCP, 17 LLM red team); the live capture and paid red-team evaluation verified their respective per-case audit windows. The final assessment reused compatible successful paid evidence and incurred no additional LLM calls.
+- Governance assessment: **synthetic readiness PASS; production readiness NOT_READY**. The four skipped checks were not credited as passes. See the [final readiness assessment](docs/phase10-security-readiness.md).
 
-**Next milestone: Phase 10.4.5 — Audit Retention & Tamper-Evident Export.**
-
-Planned: non-destructive retention assessment, secure evidence export, content hashes, trusted manifest verification and independent evidence validation. No audit deletion or completed export capability is claimed. FinSight remains a synthetic-data research and portfolio MVP, not a production-certified financial platform.
+**Proposed next product milestone: Phase 11 — Conversational Financial Dashboard**, preserving the existing authenticated, aggregate-only security boundary. Any API/interface integration or real-data deployment must be assessed and authorized separately. FinSight remains a synthetic-data research and portfolio MVP, not a production-certified financial platform.
 
 ## Author
 
