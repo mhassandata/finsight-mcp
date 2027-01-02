@@ -3,12 +3,19 @@ from decimal import Decimal
 
 import streamlit as st
 
-from finsight.dashboard_state import DashboardController
+from finsight.dashboard_state import (
+    DashboardController, IDLE_TIMEOUT_SECONDS, MAX_SESSION_SECONDS,
+)
+from finsight.dashboard_policy import policy_for
+from finsight.analytics_view import MONTHS
+from finsight.dashboard_charts import render_analytics
 
 CONTROLLER_KEY = "_finsight_local_dashboard_controller"
 CREDENTIAL_KEY = "_finsight_login_input"
 QUESTION_KEY = "_finsight_question_input"
 NAV_KEY = "_finsight_workspace"
+START_KEY = "_finsight_analytics_start"
+END_KEY = "_finsight_analytics_end"
 SAFE_SETTINGS = {
     "server.address": "127.0.0.1",
     "server.enableCORS": True,
@@ -20,26 +27,10 @@ SAFE_SETTINGS = {
     "client.showErrorDetails": "none",
 }
 
-SCOPES = {"all_products": "All products", "nano_loan": "Nano Loan only (product 1)"}
-ROLES = {"financial_analyst": "Financial Analyst", "risk_analyst": "Risk Analyst"}
 STATE_LABELS = {"empty": "No context", "verified": "Verified",
                 "unverified": "Unverified", "unavailable": "Unavailable",
                 "clarification_pending": "Awaiting clarification", "error": "Error"}
-EXAMPLES = {
-    "all_products": (
-        ("Latest portfolio", "What is our latest available GLP?"),
-        ("Historical portfolio", "What was our GLP in October 2026?"),
-        ("PAR30 follow-up", "And what about PAR30?"),
-        ("Monthly collections", "What was our fee collection in November 2026?"),
-        ("Risk comparison", "Compare PAR30 between September and November 2026."),
-    ),
-    "nano_loan": (
-        ("Gross loan portfolio", "What is our GLP?"),
-        ("Portfolio at risk", "What is our PAR30?"),
-        ("Delinquency rate", "What is our delinquency rate?"),
-        ("Active loans", "Active loans"),
-    ),
-}
+
 
 
 def _local_configuration():
@@ -56,7 +47,7 @@ def _controller():
 
 def _clear_widgets():
     # Call only before widget creation, e.g., a callback or fresh rerun.
-    for key in (CREDENTIAL_KEY, QUESTION_KEY, NAV_KEY):
+    for key in (CREDENTIAL_KEY, QUESTION_KEY, NAV_KEY, START_KEY, END_KEY):
         if key in st.session_state:
             del st.session_state[key]
 
@@ -91,10 +82,15 @@ def _ask():
         _controller().submit(question)
 
 
-def _example(question):
+def _example(example_id):
     st.session_state[QUESTION_KEY] = ""
     if _local_configuration():
-        _controller().submit(question)
+        _controller().submit_example(example_id)
+
+
+def _navigate():
+    if _local_configuration():
+        _controller().select_workspace(st.session_state.get(NAV_KEY))
 
 
 @st.fragment(run_every="15s")
@@ -128,19 +124,25 @@ def _login_panel(controller):
 
 
 def _sidebar(view):
+    policy = policy_for(view.session.role, view.session.data_scope)
+    # Never trust a stale or forged navigation value. This runs before the
+    # radio is instantiated. Both the callback and the renderer check policy.
+    if NAV_KEY in st.session_state and not policy.allows_page(st.session_state[NAV_KEY]):
+        del st.session_state[NAV_KEY]
     with st.sidebar:
         st.title("FinSight")
         st.caption("Financial Intelligence")
         st.divider()
-        st.markdown("**" + ROLES[view.session.role] + "**")
-        st.caption(SCOPES[view.session.data_scope])
+        st.markdown("**" + policy.role_label + "**")
+        st.caption(policy.scope_label)
         st.caption("Synthetic data · Read-only")
-        page = st.radio("Workspace", ("Conversation", "Session overview"), key=NAV_KEY)
+        page = st.radio("Workspace", policy.pages, key=NAV_KEY, on_change=_navigate)
         st.divider()
         st.button("Clear conversation", key="fs_reset", on_click=_reset, use_container_width=True)
         st.button("Verify MCP health", key="fs_refresh", on_click=_refresh, use_container_width=True)
         st.button("Sign out", key="fs_logout", on_click=_sign_out, use_container_width=True)
         st.caption("Local session · Paid execution off")
+        st.caption(f"Idle sign-out: {IDLE_TIMEOUT_SECONDS // 60} min · Maximum session: {MAX_SESSION_SECONDS // 3600} h")
     return page
 
 
@@ -162,6 +164,7 @@ def _show_response(turn):
 
 
 def _conversation(view):
+    policy = policy_for(view.session.role, view.session.data_scope)
     st.subheader("Ask FinSight")
     chat, side = st.columns([2.25, 1], gap="large")
     with chat:
@@ -180,10 +183,12 @@ def _conversation(view):
     with side:
         with st.container(border=True):
             st.subheader("Try a question")
-            for i, (label, question) in enumerate(EXAMPLES[view.session.data_scope]):
-                st.button(label, key=f"fs_example_{view.session.data_scope}_{i}",
-                          help=question, on_click=_example, args=(question,),
-                          disabled=(label == "PAR30 follow-up" and view.session.context_state != "verified"),
+            for example in policy.examples:
+                st.button(example.label, key=f"fs_example_{example.example_id}",
+                          help=example.question, on_click=_example,
+                          args=(example.example_id,),
+                          disabled=(example.requires_verified_context
+                                    and view.session.context_state != "verified"),
                           use_container_width=True)
         with st.container(border=True):
             st.subheader("Conversation context")
@@ -193,7 +198,42 @@ def _conversation(view):
                 st.caption("Scoped current risk queries only. No inherited reporting period.")
 
 
+def _load_full():
+    if _local_configuration():
+        _controller().load_analytics(st.session_state.get(START_KEY), st.session_state.get(END_KEY))
+
+
+def _load_nano():
+    if _local_configuration():
+        _controller().load_analytics()
+
+
+def _analytics_page(view):
+    scoped = view.session.data_scope == "nano_loan"
+    st.subheader("Nano Loan risk KPIs" if scoped else "Financial KPIs")
+    if view.notice:
+        st.info(view.notice)
+    if scoped:
+        st.caption("Latest available scoped snapshot only.")
+        st.button("Load scoped KPIs", key="fs_load_nano", type="primary", on_click=_load_nano)
+    else:
+        st.caption("Certified synthetic reporting window: September–November 2026.")
+        with st.form("fs_analytics_period"):
+            a,b = st.columns(2)
+            a.selectbox("Start month", MONTHS, key=START_KEY)
+            b.selectbox("End month", MONTHS, index=len(MONTHS)-1, key=END_KEY)
+            st.form_submit_button("Load financial KPIs", type="primary", on_click=_load_full)
+    if view.analytics is None:
+        st.info("Choose a reporting period and load the KPIs." if not scoped else "Load your authorized risk snapshot.")
+        return
+    if not scoped:
+        data = view.analytics.data
+        st.caption(f"Applied period: {data.start_month} to {data.end_month}. Changes apply when Load financial KPIs is pressed.")
+    render_analytics(view.analytics)
+
+
 def _overview(view):
+    policy = policy_for(view.session.role, view.session.data_scope)
     st.subheader("Session overview")
     if view.notice:
         st.info(view.notice)
@@ -201,8 +241,8 @@ def _overview(view):
     with a:
         with st.container(border=True):
             st.markdown("**Authenticated access**")
-            st.text(ROLES[view.session.role])
-            st.text(SCOPES[view.session.data_scope])
+            st.text(policy.role_label)
+            st.text(policy.scope_label)
             st.text("Synthetic data · Read-only MCP")
             st.text("MCP health last verified (UTC)")
             st.text(view.health_verified_at_utc)
@@ -229,7 +269,7 @@ def main():
     view = controller.snapshot()
     if view is None:
         # No old query/navigation widgets or authenticated data on the login page.
-        for key in (QUESTION_KEY, NAV_KEY):
+        for key in (QUESTION_KEY, NAV_KEY, START_KEY, END_KEY):
             if key in st.session_state:
                 del st.session_state[key]
         _login_panel(controller)
@@ -239,13 +279,19 @@ def main():
     if CREDENTIAL_KEY in st.session_state:
         del st.session_state[CREDENTIAL_KEY]
     _session_heartbeat()
+    policy = policy_for(view.session.role, view.session.data_scope)
     page = _sidebar(view)
+    if not policy.allows_page(page):
+        st.error("This dashboard workspace is not available.")
+        st.stop()
     st.title("Financial intelligence")
-    st.caption(f"{SCOPES[view.session.data_scope]} · Synthetic pilot")
+    st.caption(f"{policy.scope_label} · Synthetic pilot")
     _session_summary(view)
     st.divider()
     if page == "Session overview":
         _overview(view)
+    elif page in ("Financial KPIs", "Nano risk KPIs"):
+        _analytics_page(view)
     else:
         _conversation(view)
 

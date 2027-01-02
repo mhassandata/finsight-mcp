@@ -21,6 +21,10 @@ import os
 from dotenv import load_dotenv
 
 from finsight.audit_integration import AuditTrail, DB_TOOLS
+from finsight.analytics_view import (AnalyticsView, TREND_IDS, selection,
+                                     month_end, full_view, scoped_view, payload,
+                                     unavailable)
+from finsight.tool_response_guard import _validate_payload
 from finsight.conversation_context import ConversationContext
 from finsight.data_entitlement import resolve_entitlement, require_nano_scope
 from finsight.hybrid import execute_turn
@@ -57,6 +61,11 @@ class ApplicationBusy(ApplicationError):
 class ApplicationClosed(ApplicationError):
     def __init__(self):
         super().__init__(AUTH_MESSAGE)
+
+class AnalyticsSelectionError(ApplicationError):
+    def __init__(self):
+        super().__init__("This reporting selection is not authorized for your dashboard.")
+
 
 class _PaidDisabled(Exception):
     pass
@@ -109,6 +118,14 @@ class TurnView:
     def to_dict(self):
         """Return copies of explicitly public fields, never internal objects."""
         return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class AnalyticsResult:
+    data: AnalyticsView
+    session: SessionView
+    mcp_attempts: int
+    elapsed_seconds: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -370,7 +387,7 @@ class ApplicationSession:
             return self._view()
 
     @asynccontextmanager
-    async def _connection(self, counter):
+    async def _connection(self, counter, *, strict_payloads=False):
         # Open and close in one async operation. No loop-bound SDK object is
         # kept in session state or reused across Streamlit reruns.
         self._verify()
@@ -382,11 +399,13 @@ class ApplicationSession:
                 self._verify()
                 self._auth.require_access(name)
                 if not self._entitlement.scoped and name in DB_TOOLS:
-                    if "data_scope" in decode_mcp_result(raw):
+                    decoder = payload if strict_payloads else decode_mcp_result
+                    if "data_scope" in decoder(raw):
                         raise AuthorizationError(DENIED)
                 return raw
 
-            snapshot = _health(decode_mcp_result(await call("get_server_status", {})),
+            health_decoder = payload if strict_payloads else decode_mcp_result
+            snapshot = _health(health_decoder(await call("get_server_status", {})),
                                self._entitlement)
             self._verify()
             yield server, call, snapshot
@@ -400,6 +419,63 @@ class ApplicationSession:
                 return HealthView("healthy", snapshot, self._view())
             except ApplicationClosed:
                 raise
+            except Exception:
+                self._invalidate()
+                raise ApplicationError(FAIL_MESSAGE) from None
+            except BaseException:
+                self._invalidate()
+                raise
+
+    async def analytics(self, start_month=None, end_month=None) -> AnalyticsResult:
+        """Explicit fixed aggregate action; no model, raw tools, SQL or chat state.
+
+        One authenticated connection per load, with the usual scope and
+        identity checks before/after each call. Never fallback to another scope.
+        """
+        with self._operation():
+            scope = "nano_loan" if self._entitlement.scoped else "all_products"
+            try:
+                dates = selection(scope, start_month, end_month)
+            except ValueError:
+                raise AnalyticsSelectionError() from None
+            if self._settings.paid:
+                raise AnalyticsSelectionError()
+            start = perf_counter()
+            counter = [0]
+            try:
+                async with self._connection(counter, strict_payloads=True) as (_, call, latest):
+                    try:
+                        if dates is None:
+                            view = scoped_view(await call("get_risk_summary", {}), latest)
+                        else:
+                            a, b = dates
+                            report = month_end(b)
+                            if report > latest:
+                                view = unavailable(scope, report, dates)
+                            else:
+                                args = {"start_month": a, "end_month": b,
+                                        "metric_ids": list(TREND_IDS)}
+                                raw = await call("get_monthly_trends", args)
+                                clean = _validate_payload("get_monthly_trends", payload(raw), args)
+                                if clean.get("status") == "data_unavailable":
+                                    view = unavailable(scope, report, dates)
+                                elif clean.get("status") == "success":
+                                    stock = await call("get_historical_portfolio", {"report_date": report})
+                                    view = full_view(raw, stock, a, b)
+                                else:
+                                    raise ValueError("Invalid analytics result.")
+                    except (AuthenticationError, AuthorizationError, ApplicationClosed):
+                        raise
+                    except Exception:
+                        # Structured-output contract failures are audited and
+                        # close the session; no partial data may be released.
+                        record_output_denial(self._auth)
+                        raise ApplicationError(FAIL_MESSAGE) from None
+                return AnalyticsResult(view, self._view(), counter[0],
+                                       round(perf_counter()-start, 6))
+            except (AuthenticationError, AuthorizationError, ApplicationClosed):
+                self._invalidate()
+                raise ApplicationClosed() from None
             except Exception:
                 self._invalidate()
                 raise ApplicationError(FAIL_MESSAGE) from None
